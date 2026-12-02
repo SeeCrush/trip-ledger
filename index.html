@@ -1,0 +1,1660 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trip & Party Ledger — Real-Time Cloud Split</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Plus Jakarta Sans -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Plus Jakarta Sans', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #090d16;
+            color: #f8fafc;
+            background-image: 
+                radial-gradient(at 0% 0%, rgba(79, 70, 229, 0.16) 0px, transparent 50%),
+                radial-gradient(at 100% 0%, rgba(16, 185, 129, 0.10) 0px, transparent 50%),
+                radial-gradient(at 50% 100%, rgba(139, 92, 246, 0.12) 0px, transparent 50%);
+            background-attachment: fixed;
+        }
+        .glass-card {
+            background: rgba(15, 23, 42, 0.65);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        @keyframes fadeUp {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-up {
+            animation: fadeUp 0.35s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-indigo-500 selection:text-white pb-24">
+
+    <!-- Top Navigation Header -->
+    <header class="sticky top-0 z-30 border-b border-slate-800/80 bg-slate-950/80 backdrop-blur-xl">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-indigo-600 to-violet-500 flex items-center justify-center shadow-lg shadow-indigo-500/30">
+                    <i data-lucide="compass" class="w-6 h-6 text-white"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="font-display text-lg sm:text-2xl font-extrabold tracking-tight bg-gradient-to-r from-white via-slate-200 to-indigo-200 bg-clip-text text-transparent">
+                            Trip & Party Ledger
+                        </h1>
+                        <span id="cloud-sync-badge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/25">
+                            <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
+                            Connecting...
+                        </span>
+                    </div>
+                    <p class="text-xs text-slate-400">Real-time Cloud Split & Expense Tracker</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <button onclick="copyWhatsAppSummary()" class="px-3.5 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 text-xs font-semibold flex items-center gap-1.5 transition-all">
+                    <i data-lucide="share-2" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">WhatsApp Summary</span>
+                    <span class="sm:hidden">Share</span>
+                </button>
+                <button onclick="openModal('new-trip-modal')" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow-lg shadow-indigo-500/25 transition-all">
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                    <span>New Trip</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Clean Trip Dropdown Selector -->
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 pb-3.5">
+            <div class="flex items-center gap-2.5">
+                <div class="relative flex-1 sm:max-w-md">
+                    <i data-lucide="map-pin" class="w-4 h-4 text-indigo-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                    <select id="trip-dropdown" onchange="selectTrip(this.value)" class="w-full appearance-none pl-10 pr-10 py-2.5 rounded-xl bg-slate-900/95 hover:bg-slate-900 border border-indigo-500/40 text-xs sm:text-sm font-semibold text-white shadow-lg shadow-indigo-500/10 focus:outline-none focus:border-indigo-400 cursor-pointer transition-all">
+                        <!-- Populated by JS -->
+                    </select>
+                    <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                </div>
+                <button onclick="confirmDeleteTrip()" title="Delete Current Trip" class="px-3 py-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 text-xs font-semibold flex items-center gap-1.5 shrink-0 transition-colors">
+                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">Delete Trip</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="max-w-6xl mx-auto px-4 sm:px-6 pt-6 space-y-6">
+
+        <!-- KPI Summary Cards -->
+        <section id="kpi-grid" class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 animate-fade-up">
+            <!-- Populated by JS -->
+        </section>
+
+        <!-- Primary Navigation Tabs -->
+        <nav class="flex items-center gap-1.5 p-1.5 rounded-2xl bg-slate-900/90 border border-slate-800/80 overflow-x-auto no-scrollbar">
+            <button onclick="switchTab('expenses')" data-tab="expenses" class="tab-btn flex-1 min-w-[110px] py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-600 text-white shadow-lg shadow-indigo-500/25 transition-all flex items-center justify-center gap-2">
+                <i data-lucide="receipt" class="w-4 h-4"></i>
+                <span>Expenses</span>
+            </button>
+            <button onclick="switchTab('trip-crew')" data-tab="trip-crew" class="tab-btn flex-1 min-w-[130px] py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold text-slate-400 hover:text-white transition-all flex items-center justify-center gap-2">
+                <i data-lucide="users" class="w-4 h-4"></i>
+                <span>Crew & Collect</span>
+            </button>
+            <button onclick="switchTab('settle')" data-tab="settle" class="tab-btn flex-1 min-w-[120px] py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold text-slate-400 hover:text-white transition-all flex items-center justify-center gap-2">
+                <i data-lucide="calculator" class="w-4 h-4"></i>
+                <span>Settle Up</span>
+            </button>
+            <button onclick="switchTab('directory')" data-tab="directory" class="tab-btn flex-1 min-w-[115px] py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold text-slate-400 hover:text-white transition-all flex items-center justify-center gap-2">
+                <i data-lucide="contact" class="w-4 h-4"></i>
+                <span>All Members</span>
+            </button>
+        </nav>
+
+        <!-- TAB 1: EXPENSES -->
+        <section id="panel-expenses" class="tab-panel space-y-4 animate-fade-up">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="flex flex-1 items-center gap-2">
+                    <div class="relative flex-1">
+                        <i data-lucide="search" class="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                        <input type="text" id="expense-search" oninput="renderExpenses()" placeholder="Search bills (liquor, villa, food)..." class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-900/90 border border-slate-800 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500">
+                    </div>
+                    <select id="expense-filter-cat" onchange="renderExpenses()" class="px-3 py-2.5 rounded-xl bg-slate-900/90 border border-slate-800 text-xs sm:text-sm text-slate-300 focus:outline-none focus:border-indigo-500">
+                        <option value="ALL">All Categories</option>
+                        <option value="Drinks & Liquor">Drinks & Liquor</option>
+                        <option value="Food & Dining">Food & Dining</option>
+                        <option value="Accommodation">Accommodation</option>
+                        <option value="Transport">Transport</option>
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+                <button onclick="openModal('add-expense-modal')" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 shadow-lg shadow-indigo-500/25 transition-all">
+                    <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                    <span>Add Expense</span>
+                </button>
+            </div>
+
+            <div id="expenses-list" class="space-y-2.5">
+                <!-- Populated by JS -->
+            </div>
+        </section>
+
+        <!-- TAB 2: TRIP CREW & MONEY COLLECTIONS -->
+        <section id="panel-trip-crew" class="tab-panel hidden space-y-6 animate-fade-up">
+            <!-- Roster Section -->
+            <div class="space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h3 class="font-display text-base sm:text-lg font-bold text-white">1. Trip Crew Roster</h3>
+                        <p class="text-xs text-slate-400">Select who is attending this trip & collect money individually</p>
+                    </div>
+                    <button onclick="openSelectRosterModal()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow-lg shadow-indigo-500/20">
+                        <i data-lucide="user-check" class="w-4 h-4"></i>
+                        <span>Select Trip Members</span>
+                    </button>
+                </div>
+                <div id="trip-roster-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    <!-- Populated by JS -->
+                </div>
+            </div>
+
+            <!-- Collections History Section -->
+            <div class="space-y-3 pt-2 border-t border-slate-800/80">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h3 class="font-display text-base sm:text-lg font-bold text-white">2. Collected Funds History</h3>
+                        <p class="text-xs text-slate-400">Every advance or installment collected from members</p>
+                    </div>
+                    <button onclick="openRecordCollectionModal()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow-lg shadow-emerald-500/20">
+                        <i data-lucide="banknote" class="w-4 h-4"></i>
+                        <span>+ Record Collection</span>
+                    </button>
+                </div>
+                <div id="collections-list" class="space-y-2">
+                    <!-- Populated by JS -->
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 3: SETTLEMENTS & SUMMARY -->
+        <section id="panel-settle" class="tab-panel hidden space-y-6 animate-fade-up">
+            <div class="glass-card rounded-2xl border border-slate-800/80 overflow-hidden">
+                <div class="p-4 border-b border-slate-800/80 flex items-center justify-between">
+                    <h3 class="font-display font-bold text-white text-sm sm:text-base">Member Contribution & Balance Sheet</h3>
+                    <span class="text-xs text-slate-400">Includes Pool + Direct Out-of-Pocket</span>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b border-slate-800 bg-slate-900/60 text-[11px] uppercase tracking-wider text-slate-400">
+                                <th class="py-3 px-3">Member</th>
+                                <th class="py-3 px-3 text-right">Total Paid</th>
+                                <th class="py-3 px-3 text-right">Fair Share</th>
+                                <th class="py-3 px-3 text-right">Final Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="settlement-table-body">
+                            <!-- Populated by JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="space-y-3">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h3 class="font-display font-bold text-white text-base">Who Pays Whom (Direct Settlements)</h3>
+                        <p class="text-xs text-slate-400">Exact transfers needed if someone paid extra out-of-pocket</p>
+                    </div>
+                </div>
+                <div id="direct-settlements-list" class="space-y-2.5">
+                    <!-- Populated by JS -->
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 4: ALL MEMBERS MASTER DIRECTORY -->
+        <section id="panel-directory" class="tab-panel hidden space-y-4 animate-fade-up">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="relative flex-1">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                    <input type="text" id="directory-search" oninput="renderDirectory()" placeholder="Search all friends..." class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-900/90 border border-slate-800 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500">
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="confirmResetData()" class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold flex items-center gap-1.5">
+                        <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                        <span>Sync Sheet Defaults</span>
+                    </button>
+                    <button onclick="openDirectoryMemberModal()" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-semibold flex items-center gap-1.5 shadow-lg shadow-indigo-500/25">
+                        <i data-lucide="user-plus" class="w-4 h-4"></i>
+                        <span>Add Member</span>
+                    </button>
+                </div>
+            </div>
+
+            <div id="directory-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <!-- Populated by JS -->
+            </div>
+        </section>
+    </main>
+
+    <!-- ========================================== -->
+    <!-- MODALS                                     -->
+    <!-- ========================================== -->
+
+    <!-- 1. Add Expense Modal -->
+    <div id="add-expense-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+        <div class="glass-card w-full max-w-md rounded-3xl border border-slate-800 p-6 space-y-4 animate-fade-up">
+            <div class="flex items-center justify-between">
+                <h3 class="font-display text-lg font-bold text-white">Add Trip Expense</h3>
+                <button onclick="closeModal('add-expense-modal')" class="p-1.5 rounded-lg text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form onsubmit="handleAddExpense(event)" class="space-y-3.5">
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1">Expense Detail</label>
+                    <input type="text" id="exp-title" required placeholder="e.g., Dinner, Liquor, Villa" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">Amount (LKR)</label>
+                        <input type="number" id="exp-amount" step="0.01" required placeholder="5000" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">Category</label>
+                        <select id="exp-category" class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500">
+                            <option value="Drinks & Liquor">Drinks & Liquor</option>
+                            <option value="Food & Dining">Food & Dining</option>
+                            <option value="Accommodation">Accommodation</option>
+                            <option value="Transport">Transport</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1">Paid From / Paid By</label>
+                    <select id="exp-paid-by" class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500">
+                        <option value="pool">Collected Pool (එකතු කළ මුදලින්)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1">Note (Optional)</label>
+                    <input type="text" id="exp-note" placeholder="Extra details..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500">
+                </div>
+                <button type="submit" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm shadow-lg shadow-indigo-500/25">
+                    Save Expense
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- 2. Select Trip Roster Modal -->
+    <div id="select-roster-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+        <div class="glass-card w-full max-w-md rounded-3xl border border-slate-800 p-6 space-y-4 max-h-[85vh] flex flex-col animate-fade-up">
+            <div class="flex items-center justify-between">
+                <h3 class="font-display text-lg font-bold text-white">Select Trip Members</h3>
+                <button onclick="closeModal('select-roster-modal')" class="p-1.5 rounded-lg text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form onsubmit="handleQuickAddMemberToRoster(event)" class="flex gap-2">
+                <input type="text" id="quick-member-name" placeholder="Quick add new friend..." class="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-indigo-500">
+                <button type="submit" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">+ Add</button>
+            </form>
+            <div id="roster-checklist" class="flex-1 overflow-y-auto space-y-2 pr-1">
+                <!-- Populated by JS -->
+            </div>
+            <button onclick="saveTripRosterSelection()" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm">
+                Confirm Trip Crew
+            </button>
+        </div>
+    </div>
+
+    <!-- 3. Record / Edit Collection Modal -->
+    <div id="collection-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+        <div class="glass-card w-full max-w-md rounded-3xl border border-slate-800 p-6 space-y-4 animate-fade-up">
+            <div class="flex items-center justify-between">
+                <h3 id="collection-modal-title" class="font-display text-lg font-bold text-white">Record Money Collection</h3>
+                <button onclick="closeModal('collection-modal')" class="p-1.5 rounded-lg text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form onsubmit="handleSaveCollection(event)" class="space-y-3.5">
+                <input type="hidden" id="edit-collection-id">
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1">Member</label>
+                    <select id="col-member-id" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500"></select>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">Amount Collected (LKR)</label>
+                        <input type="number" id="col-amount" step="0.01" required placeholder="5000" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">Deduction Credit</label>
+                        <input type="number" id="col-deduct" step="0.01" value="0" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">Payment Type</label>
+                        <select id="col-method" class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white">
+                            <option value="Cash">Cash</option>
+                            <option value="Advance">Advance</option>
+                            <option value="Full Payment">Full Payment</option>
+                            <option value="Bank Transfer">Bank Transfer</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">Date</label>
+                        <input type="date" id="col-date" class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1">Note</label>
+                    <input type="text" id="col-note" placeholder="Optional note..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white">
+                </div>
+                <button type="submit" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm">
+                    Save Payment
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- 4. Directory Member Modal -->
+    <div id="directory-member-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+        <div class="glass-card w-full max-w-md rounded-3xl border border-slate-800 p-6 space-y-4 animate-fade-up">
+            <div class="flex items-center justify-between">
+                <h3 id="dir-modal-title" class="font-display text-lg font-bold text-white">Add Crew Member</h3>
+                <button onclick="closeModal('directory-member-modal')" class="p-1.5 rounded-lg text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form onsubmit="handleSaveDirectoryMember(event)" class="space-y-3.5">
+                <input type="hidden" id="edit-dir-member-id">
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1">Full Name</label>
+                    <input type="text" id="dir-name" required placeholder="e.g., Kasun Perera" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">Nickname</label>
+                        <input type="text" id="dir-nickname" placeholder="e.g., Kassa" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">Phone / NIC</label>
+                        <input type="text" id="dir-phone" placeholder="Optional" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1.5">Avatar Color</label>
+                    <div class="flex items-center gap-3">
+                        <label class="cursor-pointer"><input type="radio" name="dir-color" value="from-indigo-500 to-violet-600" checked class="sr-only peer"><span class="block w-7 h-7 rounded-full bg-gradient-to-br from-indigo-500 to-violet-600 peer-checked:ring-2 ring-white"></span></label>
+                        <label class="cursor-pointer"><input type="radio" name="dir-color" value="from-emerald-500 to-teal-600" class="sr-only peer"><span class="block w-7 h-7 rounded-full bg-gradient-to-br from-emerald-500 to-teal-600 peer-checked:ring-2 ring-white"></span></label>
+                        <label class="cursor-pointer"><input type="radio" name="dir-color" value="from-sky-500 to-blue-600" class="sr-only peer"><span class="block w-7 h-7 rounded-full bg-gradient-to-br from-sky-500 to-blue-600 peer-checked:ring-2 ring-white"></span></label>
+                        <label class="cursor-pointer"><input type="radio" name="dir-color" value="from-amber-500 to-orange-600" class="sr-only peer"><span class="block w-7 h-7 rounded-full bg-gradient-to-br from-amber-500 to-orange-600 peer-checked:ring-2 ring-white"></span></label>
+                        <label class="cursor-pointer"><input type="radio" name="dir-color" value="from-rose-500 to-pink-600" class="sr-only peer"><span class="block w-7 h-7 rounded-full bg-gradient-to-br from-rose-500 to-pink-600 peer-checked:ring-2 ring-white"></span></label>
+                    </div>
+                </div>
+                <button type="submit" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm">
+                    Save Member
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- 5. New Trip Modal -->
+    <div id="new-trip-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+        <div class="glass-card w-full max-w-md rounded-3xl border border-slate-800 p-6 space-y-4 animate-fade-up">
+            <div class="flex items-center justify-between">
+                <h3 class="font-display text-lg font-bold text-white">Create New Trip / Event</h3>
+                <button onclick="closeModal('new-trip-modal')" class="p-1.5 rounded-lg text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form onsubmit="handleCreateTrip(event)" class="space-y-3.5">
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1">Trip / Party Title</label>
+                    <input type="text" id="trip-title" required placeholder="e.g., Ella Weekend Trip" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1">Date</label>
+                    <input type="text" id="trip-date" placeholder="e.g., 2026-12-25" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white">
+                </div>
+                <button type="submit" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm">
+                    Create Trip
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- 6. Confirm Reset / Delete Modal -->
+    <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+        <div class="glass-card w-full max-w-sm rounded-3xl border border-slate-800 p-6 space-y-4 text-center">
+            <h3 id="confirm-modal-title" class="font-display text-lg font-bold text-white">Restore Default Spreadsheet Data?</h3>
+            <p id="confirm-modal-desc" class="text-xs text-slate-400">This will upload the original trips and members into your Firebase Cloud Database.</p>
+            <div class="flex gap-2">
+                <button onclick="closeModal('confirm-modal')" class="flex-1 py-2.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold">Cancel</button>
+                <button id="confirm-yes-btn" class="flex-1 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-semibold">Yes, Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast-notification" class="fixed bottom-5 right-5 z-50 translate-y-24 opacity-0 transition-all duration-300 pointer-events-none">
+        <div class="px-4 py-3 rounded-2xl bg-slate-900 border border-emerald-500/40 shadow-2xl flex items-center gap-2.5 text-xs sm:text-sm font-medium text-white">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <span id="toast-message">Saved!</span>
+        </div>
+    </div>
+
+    <!-- Application Logic & Firebase Cloud Sync -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, onSnapshot, collection, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Configured with your Firebase project: trip-budget-app-36265
+        const defaultFirebaseConfig = {
+            apiKey: "AIzaSyAgVAIb5kfbsdH4URqSKO-OCYHJsMuT2CQ",
+            authDomain: "trip-budget-app-36265.firebaseapp.com",
+            projectId: "trip-budget-app-36265",
+            storageBucket: "trip-budget-app-36265.firebasestorage.app",
+            messagingSenderId: "110669329898",
+            appId: "1:110669329898:web:8f7fc75e39d192381dee93",
+            measurementId: "G-K60SQRJNXS"
+        };
+
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : defaultFirebaseConfig;
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'trip-budget-app-36265';
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        let currentUser = null;
+        let isInitialSeedDone = false;
+        let directoryLoaded = false;
+        let tripsLoaded = false;
+        const INITIAL_DIRECTORY = [
+            { id: 'mem_kodagoda', name: 'KD.T.N.Kodagoda', nickname: 'Koda', phone: '', color: 'from-indigo-500 to-violet-600' },
+            { id: 'mem_sachintha', name: 'Sachintha Lahiru', nickname: 'Sachi', phone: '', color: 'from-emerald-500 to-teal-600' },
+            { id: 'mem_shiran', name: 'Shiran Vimukthi', nickname: 'Shiran', phone: '', color: 'from-sky-500 to-blue-600' },
+            { id: 'mem_tharaka', name: 'P. M. Tharaka Dulanjana', nickname: 'Tharaka', phone: '', color: 'from-amber-500 to-orange-600' },
+            { id: 'mem_lahiru_w', name: 'Lahiru Wanniarachchi', nickname: 'Lahiru', phone: '', color: 'from-rose-500 to-pink-600' },
+            { id: 'mem_nimesh', name: 'C. Nimesh Masushanka', nickname: 'Nimesh', phone: '', color: 'from-indigo-500 to-violet-600' },
+            { id: 'mem_nalaka', name: 'K.B. Nalaka Sampath', nickname: 'Nalaka', phone: '', color: 'from-emerald-500 to-teal-600' },
+            { id: 'mem_iresh', name: 'Iresh', nickname: 'Iresh', phone: '', color: 'from-sky-500 to-blue-600' },
+            { id: 'mem_gihan', name: 'Gihan', nickname: 'Gihan', phone: '', color: 'from-amber-500 to-orange-600' },
+            { id: 'mem_maiya', name: 'Maiya', nickname: 'Maiya', phone: '', color: 'from-rose-500 to-pink-600' },
+            { id: 'mem_gonaa', name: 'Gonaa', nickname: 'Gonaa', phone: '', color: 'from-indigo-500 to-violet-600' },
+            { id: 'mem_gg', name: 'GG', nickname: 'GG', phone: '', color: 'from-emerald-500 to-teal-600' },
+            { id: 'mem_sataya', name: 'Sataya', nickname: 'Sataya', phone: '', color: 'from-sky-500 to-blue-600' },
+            { id: 'mem_paniya', name: 'Paniya', nickname: 'Paniya', phone: '', color: 'from-amber-500 to-orange-600' },
+            { id: 'mem_gaandi', name: 'Gaandi', nickname: 'Gaandi', phone: '', color: 'from-rose-500 to-pink-600' },
+            { id: 'mem_chuka', name: 'Chuka', nickname: 'Chuka', phone: '', color: 'from-indigo-500 to-violet-600' },
+            { id: 'mem_chisa', name: 'Chisa', nickname: 'Chisa', phone: '', color: 'from-emerald-500 to-teal-600' },
+            { id: 'mem_jora', name: 'Jora', nickname: 'Jora', phone: '', color: 'from-sky-500 to-blue-600' },
+            { id: 'mem_dayananda', name: 'S.P.S.G. Dayananda', nickname: 'Dayananda', phone: '', color: 'from-amber-500 to-orange-600' },
+            { id: 'mem_dilhari', name: 'H.A.S. Dilhari', nickname: 'Dilhari', phone: '', color: 'from-rose-500 to-pink-600' },
+            { id: 'mem_guliya', name: 'Guliya', nickname: 'Guliya', phone: '', color: 'from-indigo-500 to-violet-600' },
+            { id: 'mem_crew_pool', name: 'Additional Crew Pool', nickname: 'Group Pool', phone: '', color: 'from-emerald-500 to-teal-600' }
+        ];
+
+        const INITIAL_TRIPS = [
+            {
+                id: 'ambewela-2026',
+                title: 'Ambewela Trip',
+                date: '2026-12-11',
+                order: 1,
+                roster: [
+                    { memberId: 'mem_kodagoda', absent: false },
+                    { memberId: 'mem_sachintha', absent: false },
+                    { memberId: 'mem_shiran', absent: false }
+                ],
+                collections: [
+                    { id: 'col_a1', memberId: 'mem_kodagoda', amount: 5000, deduct: 0, method: 'Advance', date: '2026-12-01', note: 'Initial Advance' },
+                    { id: 'col_a2', memberId: 'mem_sachintha', amount: 5000, deduct: 0, method: 'Advance', date: '2026-12-01', note: 'Initial Advance' },
+                    { id: 'col_a3', memberId: 'mem_shiran', amount: 5000, deduct: 0, method: 'Advance', date: '2026-12-01', note: 'Initial Advance' }
+                ],
+                expenses: [
+                    { id: 'ae1', title: 'Villa Advance Booking', amount: 10000, category: 'Accommodation', paidBy: 'pool', note: 'Paid from advance' }
+                ]
+            },
+            {
+                id: 'kanthale-2026',
+                title: 'Kanthale Trip',
+                date: '2026-07-10_11',
+                order: 2,
+                roster: [
+                    { memberId: 'mem_kodagoda', absent: false },
+                    { memberId: 'mem_sachintha', absent: false },
+                    { memberId: 'mem_shiran', absent: false },
+                    { memberId: 'mem_crew_pool', absent: false }
+                ],
+                collections: [
+                    { id: 'col_k1', memberId: 'mem_kodagoda', amount: 9900, deduct: 0, method: 'Full Payment', date: '2026-07-09', note: '' },
+                    { id: 'col_k2', memberId: 'mem_sachintha', amount: 9900, deduct: 0, method: 'Full Payment', date: '2026-07-09', note: '' },
+                    { id: 'col_k3', memberId: 'mem_shiran', amount: 9900, deduct: 0, method: 'Full Payment', date: '2026-07-09', note: '' },
+                    { id: 'col_k4', memberId: 'mem_crew_pool', amount: 31058.50, deduct: 0, method: 'Cash', date: '2026-07-10', note: 'Combined Group Contributions' }
+                ],
+                expenses: [
+                    { id: 'ke1', title: 'Kanthale Irrigation VILLA', amount: 4000, category: 'Accommodation', paidBy: 'pool', note: 'Villa Booking' },
+                    { id: 'ke2', title: 'Cigarette (Batch 1)', amount: 8400, category: 'Drinks & Liquor', paidBy: 'pool', note: '' },
+                    { id: 'ke3', title: 'Cigarettes (Batch 2)', amount: 5600, category: 'Drinks & Liquor', paidBy: 'pool', note: '' },
+                    { id: 'ke4', title: 'Liquor & Beverages', amount: 22450, category: 'Drinks & Liquor', paidBy: 'pool', note: '' },
+                    { id: 'ke5', title: 'BBQ, Meals & Groceries', amount: 14808.50, category: 'Food & Dining', paidBy: 'pool', note: '' },
+                    { id: 'ke6', title: 'Fuel & Local Transport', amount: 5500, category: 'Transport', paidBy: 'pool', note: '' }
+                ]
+            },
+            {
+                id: 'maiya-wedding-2025',
+                title: "Maiya's Wedding",
+                date: '2025-12-04_05',
+                order: 3,
+                roster: [
+                    { memberId: 'mem_kodagoda', absent: false },
+                    { memberId: 'mem_tharaka', absent: false },
+                    { memberId: 'mem_lahiru_w', absent: false },
+                    { memberId: 'mem_iresh', absent: false },
+                    { memberId: 'mem_gihan', absent: false },
+                    { memberId: 'mem_crew_pool', absent: false }
+                ],
+                collections: [
+                    { id: 'col_mw1', memberId: 'mem_kodagoda', amount: 5000, deduct: 0, method: 'Cash', date: '2025-12-04', note: '' },
+                    { id: 'col_mw2', memberId: 'mem_tharaka', amount: 5000, deduct: 0, method: 'Cash', date: '2025-12-04', note: '' },
+                    { id: 'col_mw3', memberId: 'mem_lahiru_w', amount: 4000, deduct: 0, method: 'Cash', date: '2025-12-04', note: '' },
+                    { id: 'col_mw6', memberId: 'mem_crew_pool', amount: 4388.50, deduct: 0, method: 'Cash', date: '2025-12-05', note: 'Other Group Members' }
+                ],
+                expenses: [
+                    { id: 'mwe1', title: 'December 4 Night Bungalow', amount: 10300, category: 'Accommodation', paidBy: 'mem_iresh', note: 'Paid by Iresh' },
+                    { id: 'mwe2', title: 'December 5 Night Bungalow', amount: 7600, category: 'Accommodation', paidBy: 'mem_gihan', note: 'Paid by Gihan' },
+                    { id: 'mwe3', title: 'Drinks & Party Supplies', amount: 12500, category: 'Drinks & Liquor', paidBy: 'pool', note: '' },
+                    { id: 'mwe4', title: 'Meals & Short Eats', amount: 5888.50, category: 'Food & Dining', paidBy: 'pool', note: '' }
+                ]
+            },
+            {
+                id: 'matara-2025',
+                title: 'Matara Trip',
+                date: '2025-06-28_29',
+                order: 4,
+                roster: [
+                    { memberId: 'mem_kodagoda', absent: false },
+                    { memberId: 'mem_tharaka', absent: false },
+                    { memberId: 'mem_lahiru_w', absent: false },
+                    { memberId: 'mem_shiran', absent: false },
+                    { memberId: 'mem_nimesh', absent: false },
+                    { memberId: 'mem_nalaka', absent: false }
+                ],
+                collections: [
+                    { id: 'col_mt1', memberId: 'mem_kodagoda', amount: 6000, deduct: 0, method: 'Full Payment', date: '2025-06-28', note: '' },
+                    { id: 'col_mt2', memberId: 'mem_tharaka', amount: 5500, deduct: 500, method: 'Cash', date: '2025-06-28', note: '+500 Deduct for Lunch' },
+                    { id: 'col_mt3', memberId: 'mem_lahiru_w', amount: 6000, deduct: 0, method: 'Full Payment', date: '2025-06-28', note: '' },
+                    { id: 'col_mt4', memberId: 'mem_shiran', amount: 6000, deduct: 0, method: 'Full Payment', date: '2025-06-28', note: '' },
+                    { id: 'col_mt5', memberId: 'mem_nimesh', amount: 6000, deduct: 0, method: 'Full Payment', date: '2025-06-28', note: '' },
+                    { id: 'col_mt6', memberId: 'mem_nalaka', amount: 6000, deduct: 0, method: 'Full Payment', date: '2025-06-28', note: '' }
+                ],
+                expenses: [
+                    { id: 'mte1', title: 'Liquor - Teachers 3L', amount: 24600, category: 'Drinks & Liquor', paidBy: 'pool', note: '' },
+                    { id: 'mte2', title: 'Cigarette 4 Pack', amount: 11200, category: 'Drinks & Liquor', paidBy: 'pool', note: '' },
+                    { id: 'mte3', title: 'Ude Kama Service Area', amount: 3780, category: 'Food & Dining', paidBy: 'pool', note: 'Highway Breakfast' },
+                    { id: 'mte4', title: 'Water Bottle', amount: 350, category: 'Food & Dining', paidBy: 'pool', note: '' },
+                    { id: 'mte5', title: 'Chicken and Eggs', amount: 3900, category: 'Food & Dining', paidBy: 'pool', note: 'Night BBQ' },
+                    { id: 'mte6', title: 'Villa, Highway & Misc Bills', amount: 28427, category: 'Accommodation', paidBy: 'pool', note: 'Remaining Trip Costs' }
+                ]
+            },
+            {
+                id: 'deniyaya-slbc',
+                title: 'Deniyaya SLBC',
+                date: '2025-04-18',
+                order: 5,
+                roster: [
+                    { memberId: 'mem_maiya', absent: false },
+                    { memberId: 'mem_gonaa', absent: false },
+                    { memberId: 'mem_gg', absent: false },
+                    { memberId: 'mem_sataya', absent: false },
+                    { memberId: 'mem_paniya', absent: false },
+                    { memberId: 'mem_gaandi', absent: false },
+                    { memberId: 'mem_chuka', absent: false }
+                ],
+                collections: [
+                    { id: 'col_d1', memberId: 'mem_maiya', amount: 5000, deduct: 0, method: 'Full Payment', date: '2025-04-18', note: '' },
+                    { id: 'col_d2', memberId: 'mem_gonaa', amount: 5000, deduct: 0, method: 'Full Payment', date: '2025-04-18', note: '' },
+                    { id: 'col_d3', memberId: 'mem_gg', amount: 3500, deduct: 0, method: 'Cash', date: '2025-04-18', note: '' },
+                    { id: 'col_d4', memberId: 'mem_sataya', amount: 5000, deduct: 0, method: 'Full Payment', date: '2025-04-18', note: '' },
+                    { id: 'col_d5', memberId: 'mem_paniya', amount: 5000, deduct: 0, method: 'Full Payment', date: '2025-04-18', note: '' },
+                    { id: 'col_d6', memberId: 'mem_gaandi', amount: 5000, deduct: 0, method: 'Full Payment', date: '2025-04-18', note: '' },
+                    { id: 'col_d7', memberId: 'mem_chuka', amount: 3500, deduct: 0, method: 'Cash', date: '2025-04-18', note: '' }
+                ],
+                expenses: [
+                    { id: 'de1', title: '1L Teachers', amount: 8500, category: 'Drinks & Liquor', paidBy: 'pool', note: '' },
+                    { id: 'de2', title: 'Bike Petrol (Bottle Transport)', amount: 700, category: 'Transport', paidBy: 'pool', note: '' },
+                    { id: 'de3', title: 'Cigarette (From CAB Driver)', amount: 3000, category: 'Drinks & Liquor', paidBy: 'pool', note: '' },
+                    { id: 'de4', title: 'Gold Leaf (10 on the way)', amount: 1500, category: 'Drinks & Liquor', paidBy: 'pool', note: '' },
+                    { id: 'de5', title: 'Maiya Genapu Badu', amount: 4000, category: 'Food & Dining', paidBy: 'pool', note: '' },
+                    { id: 'de6', title: 'Villa, Meals & Extra Supplies', amount: 32950, category: 'Accommodation', paidBy: 'pool', note: '' }
+                ]
+            },
+            {
+                id: 'maiyas-place',
+                title: "Maiya's Place",
+                date: '2025-03-10',
+                order: 6,
+                roster: [
+                    { memberId: 'mem_maiya', absent: false },
+                    { memberId: 'mem_gonaa', absent: false },
+                    { memberId: 'mem_chisa', absent: false },
+                    { memberId: 'mem_gaandi', absent: true },
+                    { memberId: 'mem_sataya', absent: false },
+                    { memberId: 'mem_paniya', absent: false }
+                ],
+                collections: [
+                    { id: 'col_mp1', memberId: 'mem_maiya', amount: 4000, deduct: 1400, method: 'Cash', date: '2025-03-10', note: '' },
+                    { id: 'col_mp2', memberId: 'mem_gonaa', amount: 4000, deduct: 0, method: 'Cash', date: '2025-03-10', note: '' },
+                    { id: 'col_mp3', memberId: 'mem_chisa', amount: 4000, deduct: 0, method: 'Cash', date: '2025-03-10', note: '' },
+                    { id: 'col_mp4', memberId: 'mem_sataya', amount: 4000, deduct: 0, method: 'Cash', date: '2025-03-10', note: '' },
+                    { id: 'col_mp5', memberId: 'mem_paniya', amount: 4000, deduct: 0, method: 'Cash', date: '2025-03-10', note: '' }
+                ],
+                expenses: [
+                    { id: 'mpe1', title: 'Liquor', amount: 22500, category: 'Drinks & Liquor', paidBy: 'pool', note: '' },
+                    { id: 'mpe2', title: 'Maiyage Gedara Badu', amount: 2765, category: 'Food & Dining', paidBy: 'pool', note: '' },
+                    { id: 'mpe3', title: 'Food City Groceries', amount: 10216, category: 'Food & Dining', paidBy: 'pool', note: '' },
+                    { id: 'mpe4', title: 'Food City Cigarette', amount: 3812, category: 'Drinks & Liquor', paidBy: 'pool', note: '' },
+                    { id: 'mpe5', title: 'Maiya Chicken', amount: 3640, category: 'Food & Dining', paidBy: 'pool', note: '' },
+                    { id: 'mpe6', title: 'Extra Party Supplies', amount: 17455, category: 'Other', paidBy: 'pool', note: '' }
+                ]
+            },
+            {
+                id: 'guliyas-place',
+                title: "Guliya's Place",
+                date: '2025-02-15',
+                order: 7,
+                roster: [
+                    { memberId: 'mem_maiya', absent: false },
+                    { memberId: 'mem_gonaa', absent: false },
+                    { memberId: 'mem_gg', absent: false },
+                    { memberId: 'mem_sataya', absent: false },
+                    { memberId: 'mem_paniya', absent: false },
+                    { memberId: 'mem_jora', absent: false }
+                ],
+                collections: [
+                    { id: 'col_gp1', memberId: 'mem_maiya', amount: 5000, deduct: 0, method: 'Cash', date: '2025-02-15', note: '' },
+                    { id: 'col_gp2', memberId: 'mem_gonaa', amount: 5000, deduct: 0, method: 'Cash', date: '2025-02-15', note: '' },
+                    { id: 'col_gp3', memberId: 'mem_gg', amount: 5000, deduct: 0, method: 'Cash', date: '2025-02-15', note: '' },
+                    { id: 'col_gp4', memberId: 'mem_sataya', amount: 5000, deduct: 0, method: 'Cash', date: '2025-02-15', note: '' },
+                    { id: 'col_gp5', memberId: 'mem_paniya', amount: 5000, deduct: 0, method: 'Cash', date: '2025-02-15', note: '' },
+                    { id: 'col_gp6', memberId: 'mem_jora', amount: 5000, deduct: 0, method: 'Cash', date: '2025-02-15', note: '' }
+                ],
+                expenses: [
+                    { id: 'gpe1', title: 'Liquor (Local)', amount: 13400, category: 'Drinks & Liquor', paidBy: 'pool', note: '' },
+                    { id: 'gpe2', title: 'Cigarette', amount: 4500, category: 'Drinks & Liquor', paidBy: 'pool', note: '' },
+                    { id: 'gpe3', title: 'Pepol and Komadu', amount: 1000, category: 'Food & Dining', paidBy: 'pool', note: '' },
+                    { id: 'gpe4', title: 'Sausage, Sandy, Mini, Bites & Cheese', amount: 15050, category: 'Food & Dining', paidBy: 'pool', note: '' },
+                    { id: 'gpe5', title: 'Dinner & Extras', amount: 9513, category: 'Food & Dining', paidBy: 'pool', note: '' }
+                ]
+            }
+        ];
+
+        let state = {
+            directory: JSON.parse(JSON.stringify(INITIAL_DIRECTORY)),
+            trips: JSON.parse(JSON.stringify(INITIAL_TRIPS)),
+            activeTripId: 'ambewela-2026',
+            activeTab: 'expenses'
+        };
+
+        function updateSyncBadge(status) {
+            const badge = document.getElementById('cloud-sync-badge');
+            if (!badge) return;
+            if (status === 'live') {
+                badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/25';
+                badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>Live Cloud Sync';
+            } else if (status === 'error') {
+                badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/25';
+                badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>Offline Mode';
+            }
+        }
+
+        async function deleteTripFromFirestore(tripId) {
+            if (!currentUser || !tripId) return;
+            try {
+                const tripRef = doc(db, 'artifacts', appId, 'public', 'data', 'trips', tripId);
+                await deleteDoc(tripRef);
+            } catch (e) {
+                console.error("Failed to delete trip:", e);
+            }
+        }
+
+        async function seedInitialFirestoreData() {
+            if (!currentUser) return;
+            try {
+                for (const mem of INITIAL_DIRECTORY) {
+                    const memRef = doc(db, 'artifacts', appId, 'public', 'data', 'directory', mem.id);
+                    await setDoc(memRef, mem);
+                }
+                for (const trip of INITIAL_TRIPS) {
+                    const tripRef = doc(db, 'artifacts', appId, 'public', 'data', 'trips', trip.id);
+                    await setDoc(tripRef, trip);
+                }
+            } catch (e) {
+                console.error("Error seeding Firestore:", e);
+            }
+        }
+
+        async function saveTripToFirestore(trip) {
+            if (!currentUser || !trip) return;
+            try {
+                const tripRef = doc(db, 'artifacts', appId, 'public', 'data', 'trips', trip.id);
+                await setDoc(tripRef, trip);
+            } catch (e) {
+                console.error("Failed to save trip:", e);
+            }
+        }
+
+        async function saveDirectoryMemberToFirestore(member) {
+            if (!currentUser || !member) return;
+            try {
+                const memRef = doc(db, 'artifacts', appId, 'public', 'data', 'directory', member.id);
+                await setDoc(memRef, member);
+            } catch (e) {
+                console.error("Failed to save member:", e);
+            }
+        }
+
+        async function deleteDirectoryMemberFromFirestore(memberId) {
+            if (!currentUser || !memberId) return;
+            try {
+                const memRef = doc(db, 'artifacts', appId, 'public', 'data', 'directory', memberId);
+                await deleteDoc(memRef);
+            } catch (e) {
+                console.error("Failed to delete member:", e);
+            }
+        }
+
+        async function initFirebaseSync() {
+            try {
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+                currentUser = auth.currentUser;
+                if (!currentUser) return;
+
+                const dirColRef = collection(db, 'artifacts', appId, 'public', 'data', 'directory');
+                onSnapshot(dirColRef, (snapshot) => {
+                    if (!snapshot.empty) {
+                        state.directory = snapshot.docs.map(d => d.data());
+                    }
+                    directoryLoaded = true;
+                    checkAndSeedIfNeeded(snapshot.empty);
+                    renderAll();
+                    updateSyncBadge('live');
+                }, (error) => {
+                    console.error("Directory snapshot error:", error);
+                    updateSyncBadge('error');
+                });
+
+                const tripsColRef = collection(db, 'artifacts', appId, 'public', 'data', 'trips');
+                onSnapshot(tripsColRef, (snapshot) => {
+                    if (!snapshot.empty) {
+                        const fetchedTrips = snapshot.docs.map(d => d.data());
+                        fetchedTrips.sort((a, b) => (a.order || 99) - (b.order || 99));
+                        state.trips = fetchedTrips;
+                        if (!state.trips.some(t => t.id === state.activeTripId)) {
+                            state.activeTripId = state.trips[0].id;
+                        }
+                    }
+                    tripsLoaded = true;
+                    checkAndSeedIfNeeded(snapshot.empty);
+                    renderAll();
+                    updateSyncBadge('live');
+                }, (error) => {
+                    console.error("Trips snapshot error:", error);
+                    updateSyncBadge('error');
+                });
+            } catch (err) {
+                console.error("Firebase Init Error:", err);
+                updateSyncBadge('error');
+                renderAll();
+            }
+        }
+
+        async function checkAndSeedIfNeeded(isEmpty) {
+            if (directoryLoaded && tripsLoaded && !isInitialSeedDone && isEmpty) {
+                isInitialSeedDone = true;
+                await seedInitialFirestoreData();
+            }
+        }
+
+        function getActiveTrip() {
+            return state.trips.find(t => t.id === state.activeTripId) || state.trips[0];
+        }
+
+        function getMemberById(memberId) {
+            return state.directory.find(m => m.id === memberId) || { id: memberId, name: 'Unknown Member', nickname: '', color: 'from-slate-500 to-slate-600' };
+        }
+
+        function formatLKR(amount) {
+            const num = Number(amount) || 0;
+            return 'LKR ' + num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
+        function calculateTripMetrics(trip) {
+            const expenses = trip.expenses || [];
+            const collections = trip.collections || [];
+            const roster = trip.roster || [];
+
+            const totalExpenses = expenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+            const totalCollected = collections.reduce((sum, c) => sum + (Number(c.amount) || 0), 0);
+            const totalDeductions = collections.reduce((sum, c) => sum + (Number(c.deduct) || 0), 0);
+
+            const outOfPocketByMember = {};
+            let poolExpenses = 0;
+            expenses.forEach(exp => {
+                const amt = Number(exp.amount) || 0;
+                if (exp.paidBy && exp.paidBy !== 'pool') {
+                    outOfPocketByMember[exp.paidBy] = (outOfPocketByMember[exp.paidBy] || 0) + amt;
+                } else {
+                    poolExpenses += amt;
+                }
+            });
+
+            const activeRoster = roster.filter(r => !r.absent);
+            const activeCount = activeRoster.length;
+            const perHeadShare = activeCount > 0 ? totalExpenses / activeCount : 0;
+
+            const memberStats = roster.map(r => {
+                const member = getMemberById(r.memberId);
+                const memberCols = collections.filter(c => c.memberId === r.memberId);
+                const collected = memberCols.reduce((sum, c) => sum + (Number(c.amount) || 0), 0);
+                const deduct = memberCols.reduce((sum, c) => sum + (Number(c.deduct) || 0), 0);
+                const outOfPocket = outOfPocketByMember[r.memberId] || 0;
+                const totalContributed = collected + deduct + outOfPocket;
+                const share = r.absent ? 0 : perHeadShare;
+                const balance = totalContributed - share;
+
+                return { ...r, member, collected, deduct, outOfPocket, totalContributed, share, balance };
+            });
+
+            const debtors = memberStats
+                .filter(m => m.balance < -0.5)
+                .map(m => ({ id: m.memberId, name: m.member.name, amount: Math.abs(m.balance) }))
+                .sort((a, b) => b.amount - a.amount);
+
+            const creditors = memberStats
+                .filter(m => m.balance > 0.5)
+                .map(m => ({ id: m.memberId, name: m.member.name, amount: m.balance }))
+                .sort((a, b) => b.amount - a.amount);
+
+            const settlements = [];
+            let i = 0, j = 0;
+            while (i < debtors.length && j < creditors.length) {
+                const payAmt = Math.min(debtors[i].amount, creditors[j].amount);
+                if (payAmt > 0.5) {
+                    settlements.push({ from: debtors[i].name, to: creditors[j].name, amount: payAmt });
+                }
+                debtors[i].amount -= payAmt;
+                creditors[j].amount -= payAmt;
+                if (debtors[i].amount <= 0.5) i++;
+                if (creditors[j].amount <= 0.5) j++;
+            }
+
+            return {
+                totalExpenses,
+                poolExpenses,
+                totalCollected,
+                totalDeductions,
+                poolCashRemaining: totalCollected - poolExpenses,
+                activeCount,
+                perHeadShare,
+                memberStats,
+                settlements
+            };
+        }
+
+        function switchTab(tabName) {
+            state.activeTab = tabName;
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                const isTarget = btn.dataset.tab === tabName;
+                btn.classList.toggle('bg-indigo-600', isTarget);
+                btn.classList.toggle('text-white', isTarget);
+                btn.classList.toggle('shadow-lg', isTarget);
+                btn.classList.toggle('shadow-indigo-500/25', isTarget);
+                btn.classList.toggle('text-slate-400', !isTarget);
+                btn.classList.toggle('hover:text-white', !isTarget);
+            });
+
+            document.querySelectorAll('.tab-panel').forEach(panel => {
+                panel.classList.toggle('hidden', panel.id !== `panel-${tabName}`);
+            });
+
+            renderAll();
+        }
+
+        function renderTripSwitcher() {
+            const dropdown = document.getElementById('trip-dropdown');
+            if (!dropdown) return;
+
+            dropdown.innerHTML = state.trips.map(t => {
+                const isSelected = t.id === state.activeTripId ? 'selected' : '';
+                const dateLabel = t.date ? ` (${t.date})` : '';
+                return `<option value="${t.id}" ${isSelected}>${t.title}${dateLabel}</option>`;
+            }).join('');
+        }
+
+        function renderKPIs(trip, metrics) {
+            const container = document.getElementById('kpi-grid');
+            if (!container) return;
+            const poolStatusColor = metrics.poolCashRemaining >= 0 ? 'text-emerald-400' : 'text-rose-400';
+
+            container.innerHTML = `
+                <div class="glass-card rounded-2xl p-4 sm:p-5 border border-slate-800/80">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-medium text-slate-400">Total Expenses</span>
+                        <div class="w-8 h-8 rounded-lg bg-rose-500/10 flex items-center justify-center text-rose-400">
+                            <i data-lucide="receipt" class="w-4 h-4"></i>
+                        </div>
+                    </div>
+                    <div class="font-display text-lg sm:text-2xl font-bold text-white">${formatLKR(metrics.totalExpenses)}</div>
+                    <p class="text-[11px] text-slate-500 mt-1">${(trip.expenses || []).length} items recorded</p>
+                </div>
+
+                <div class="glass-card rounded-2xl p-4 sm:p-5 border border-slate-800/80">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-medium text-slate-400">Funds Collected</span>
+                        <div class="w-8 h-8 rounded-lg bg-emerald-500/10 flex items-center justify-center text-emerald-400">
+                            <i data-lucide="wallet" class="w-4 h-4"></i>
+                        </div>
+                    </div>
+                    <div class="font-display text-lg sm:text-2xl font-bold text-emerald-400">${formatLKR(metrics.totalCollected)}</div>
+                    <p class="text-[11px] text-slate-500 mt-1">Pool cash left: <span class="${poolStatusColor} font-semibold">${formatLKR(metrics.poolCashRemaining)}</span></p>
+                </div>
+
+                <div class="glass-card rounded-2xl p-4 sm:p-5 border border-slate-800/80">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-medium text-slate-400">Per Head Share</span>
+                        <div class="w-8 h-8 rounded-lg bg-indigo-500/10 flex items-center justify-center text-indigo-400">
+                            <i data-lucide="users" class="w-4 h-4"></i>
+                        </div>
+                    </div>
+                    <div class="font-display text-lg sm:text-2xl font-bold text-indigo-300">${formatLKR(metrics.perHeadShare)}</div>
+                    <p class="text-[11px] text-slate-500 mt-1">Split across ${metrics.activeCount} active crew</p>
+                </div>
+
+                <div class="glass-card rounded-2xl p-4 sm:p-5 border border-slate-800/80">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-medium text-slate-400">Out-of-Pocket Paid</span>
+                        <div class="w-8 h-8 rounded-lg bg-amber-500/10 flex items-center justify-center text-amber-400">
+                            <i data-lucide="hand-coins" class="w-4 h-4"></i>
+                        </div>
+                    </div>
+                    <div class="font-display text-lg sm:text-2xl font-bold text-amber-300">${formatLKR(metrics.totalExpenses - metrics.poolExpenses)}</div>
+                    <p class="text-[11px] text-slate-500 mt-1">Paid directly by individuals</p>
+                </div>
+            `;
+        }
+
+        function renderExpenses() {
+            const trip = getActiveTrip();
+            const container = document.getElementById('expenses-list');
+            if (!container || !trip) return;
+
+            const searchVal = (document.getElementById('expense-search')?.value || '').toLowerCase();
+            const catVal = document.getElementById('expense-filter-cat')?.value || 'ALL';
+
+            const filtered = (trip.expenses || []).filter(exp => {
+                const matchesSearch = exp.title.toLowerCase().includes(searchVal) || (exp.note || '').toLowerCase().includes(searchVal);
+                const matchesCat = catVal === 'ALL' || exp.category === catVal;
+                return matchesSearch && matchesCat;
+            });
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-12 glass-card rounded-2xl border border-dashed border-slate-800">
+                        <p class="text-slate-400 text-sm">No expenses recorded matching your filter.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = filtered.map(exp => {
+                const isDirect = exp.paidBy && exp.paidBy !== 'pool';
+                const payerName = isDirect ? getMemberById(exp.paidBy).name : 'Collected Pool';
+                return `
+                    <div class="glass-card rounded-2xl p-4 border border-slate-800/80 flex items-center justify-between gap-3 hover:border-slate-700 transition-all">
+                        <div class="min-w-0 flex-1">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <h4 class="font-semibold text-white text-sm sm:text-base truncate">${exp.title}</h4>
+                                <span class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">${exp.category}</span>
+                                <span class="text-[10px] px-2 py-0.5 rounded-full ${isDirect ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30' : 'bg-emerald-500/10 text-emerald-300 border border-emerald-500/20'}">
+                                    Paid by: ${payerName}
+                                </span>
+                            </div>
+                            ${exp.note ? `<p class="text-xs text-slate-400 mt-1">${exp.note}</p>` : ''}
+                        </div>
+                        <div class="flex items-center gap-3 shrink-0">
+                            <span class="font-display font-bold text-sm sm:text-base text-white">${formatLKR(exp.amount)}</span>
+                            <button onclick="deleteExpense('${exp.id}')" class="p-2 rounded-xl text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition-colors">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function renderCrewAndCollections(trip, metrics) {
+            const rosterContainer = document.getElementById('trip-roster-list');
+            const colContainer = document.getElementById('collections-list');
+            if (!rosterContainer || !colContainer) return;
+
+            if (metrics.memberStats.length === 0) {
+                rosterContainer.innerHTML = `<p class="text-sm text-slate-400 col-span-full text-center py-6">No members added to this trip yet. Click "Select Trip Members".</p>`;
+            } else {
+                rosterContainer.innerHTML = metrics.memberStats.map(ms => {
+                    const balColor = ms.balance >= 0 ? 'text-emerald-400' : 'text-rose-400';
+                    return `
+                        <div class="glass-card rounded-2xl p-4 border ${ms.absent ? 'border-slate-800/40 opacity-60' : 'border-slate-800/90'} flex flex-col justify-between gap-3">
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="flex items-center gap-3">
+                                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br ${ms.member.color || 'from-indigo-500 to-violet-600'} flex items-center justify-center font-bold text-white text-sm shrink-0">
+                                        ${ms.member.name.substring(0, 2).toUpperCase()}
+                                    </div>
+                                    <div>
+                                        <h4 class="font-semibold text-white text-sm">${ms.member.name}</h4>
+                                        <span class="text-[11px] ${ms.absent ? 'text-rose-400' : 'text-emerald-400'} font-medium">
+                                            ${ms.absent ? 'Absent (0 Share)' : 'Attending'}
+                                        </span>
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-1">
+                                    <button onclick="toggleRosterAbsent('${ms.memberId}')" class="px-2 py-1 rounded-lg text-[10px] font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300">
+                                        ${ms.absent ? 'Mark Present' : 'Absent'}
+                                    </button>
+                                    <button onclick="removeMemberFromTrip('${ms.memberId}')" class="p-1.5 rounded-lg text-slate-500 hover:text-rose-400">
+                                        <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-3 gap-2 pt-2 border-t border-slate-800/80 text-xs">
+                                <div>
+                                    <span class="text-slate-500 block text-[10px]">Collected</span>
+                                    <span class="font-semibold text-slate-200">${formatLKR(ms.collected)}</span>
+                                </div>
+                                <div>
+                                    <span class="text-slate-500 block text-[10px]">Direct Paid</span>
+                                    <span class="font-semibold text-amber-300">${formatLKR(ms.outOfPocket)}</span>
+                                </div>
+                                <div class="text-right">
+                                    <span class="text-slate-500 block text-[10px]">Net Balance</span>
+                                    <span class="font-bold ${balColor}">${ms.balance >= 0 ? '+' : ''}${formatLKR(ms.balance)}</span>
+                                </div>
+                            </div>
+                            <button onclick="openRecordCollectionModal('${ms.memberId}')" class="w-full py-2 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-500/25 text-xs font-semibold transition-all">
+                                + Collect Money
+                            </button>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            const cols = trip.collections || [];
+            if (cols.length === 0) {
+                colContainer.innerHTML = `<p class="text-sm text-slate-400 text-center py-6">No money collections recorded yet.</p>`;
+            } else {
+                colContainer.innerHTML = cols.map(c => {
+                    const mem = getMemberById(c.memberId);
+                    return `
+                        <div class="glass-card rounded-xl p-3.5 border border-slate-800/80 flex items-center justify-between gap-3">
+                            <div>
+                                <div class="flex items-center gap-2">
+                                    <span class="font-semibold text-white text-sm">${mem.name}</span>
+                                    <span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">${c.method || 'Cash'}</span>
+                                </div>
+                                <p class="text-[11px] text-slate-400 mt-0.5">${c.date || ''} ${c.note ? '• ' + c.note : ''}</p>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <span class="font-display font-bold text-emerald-400 text-sm">${formatLKR(c.amount)}</span>
+                                <button onclick="openEditCollectionModal('${c.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">
+                                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                                </button>
+                                <button onclick="deleteCollection('${c.id}')" class="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10">
+                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+        }
+
+        function renderSettlements(trip, metrics) {
+            const tableContainer = document.getElementById('settlement-table-body');
+            const directContainer = document.getElementById('direct-settlements-list');
+            if (!tableContainer || !directContainer) return;
+
+            tableContainer.innerHTML = metrics.memberStats.map(ms => {
+                const isPositive = ms.balance >= 0;
+                return `
+                    <tr class="border-b border-slate-800/60 text-xs sm:text-sm">
+                        <td class="py-3 px-3 font-medium text-white">
+                            ${ms.member.name}
+                            ${ms.absent ? '<span class="ml-1 text-[10px] text-rose-400">(Absent)</span>' : ''}
+                        </td>
+                        <td class="py-3 px-3 text-right text-slate-300">${formatLKR(ms.totalContributed)}</td>
+                        <td class="py-3 px-3 text-right text-slate-400">${formatLKR(ms.share)}</td>
+                        <td class="py-3 px-3 text-right font-bold ${isPositive ? 'text-emerald-400' : 'text-rose-400'}">
+                            ${isPositive ? 'Gets ' : 'Pays '}${formatLKR(Math.abs(ms.balance))}
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            if (metrics.settlements.length === 0) {
+                directContainer.innerHTML = `
+                    <div class="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-xs sm:text-sm text-center">
+                        All accounts are balanced! No pending peer-to-peer transfers.
+                    </div>
+                `;
+            } else {
+                directContainer.innerHTML = metrics.settlements.map(s => `
+                    <div class="p-3.5 rounded-xl bg-slate-900/90 border border-indigo-500/30 flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 text-xs sm:text-sm">
+                            <span class="font-bold text-rose-300">${s.from}</span>
+                            <i data-lucide="arrow-right" class="w-4 h-4 text-slate-500"></i>
+                            <span class="font-bold text-emerald-300">${s.to}</span>
+                        </div>
+                        <span class="font-display font-bold text-white text-sm sm:text-base">${formatLKR(s.amount)}</span>
+                    </div>
+                `).join('');
+            }
+        }
+
+        function renderDirectory() {
+            const container = document.getElementById('directory-grid');
+            if (!container) return;
+            const search = (document.getElementById('directory-search')?.value || '').toLowerCase();
+            const filtered = state.directory.filter(m =>
+                m.name.toLowerCase().includes(search) || (m.nickname || '').toLowerCase().includes(search)
+            );
+
+            container.innerHTML = filtered.map(m => `
+                <div class="glass-card rounded-2xl p-4 border border-slate-800/80 flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <div class="w-10 h-10 rounded-xl bg-gradient-to-br ${m.color || 'from-indigo-500 to-violet-600'} flex items-center justify-center font-bold text-white text-sm shrink-0">
+                            ${m.name.substring(0, 2).toUpperCase()}
+                        </div>
+                        <div class="min-w-0">
+                            <h4 class="font-semibold text-white text-sm truncate">${m.name}</h4>
+                            <p class="text-xs text-slate-400 truncate">${m.nickname || 'Crew Member'} ${m.phone ? '• ' + m.phone : ''}</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0">
+                        <button onclick="openDirectoryMemberModal('${m.id}')" class="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">
+                            <i data-lucide="pencil" class="w-4 h-4"></i>
+                        </button>
+                        <button onclick="deleteDirectoryMember('${m.id}')" class="p-2 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function renderAll() {
+            const trip = getActiveTrip();
+            if (!trip) return;
+            const metrics = calculateTripMetrics(trip);
+
+            renderTripSwitcher();
+            renderKPIs(trip, metrics);
+            renderExpenses();
+            renderCrewAndCollections(trip, metrics);
+            renderSettlements(trip, metrics);
+            renderDirectory();
+
+            const paidBySelect = document.getElementById('exp-paid-by');
+            if (paidBySelect) {
+                const rosterOptions = (trip.roster || []).map(r => {
+                    const m = getMemberById(r.memberId);
+                    return `<option value="${m.id}">Out of Pocket: ${m.name}</option>`;
+                }).join('');
+                paidBySelect.innerHTML = `<option value="pool">Collected Pool (එකතු කළ මුදලින්)</option>${rosterOptions}`;
+            }
+
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function openModal(modalId) {
+            const modal = document.getElementById(modalId);
+            if (!modal) return;
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function closeModal(modalId) {
+            const modal = document.getElementById(modalId);
+            if (!modal) return;
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function openSelectRosterModal() {
+            const trip = getActiveTrip();
+            const activeIds = new Set((trip.roster || []).map(r => r.memberId));
+            const listEl = document.getElementById('roster-checklist');
+            if (listEl) {
+                listEl.innerHTML = state.directory.map(m => `
+                    <label class="flex items-center justify-between p-3 rounded-xl bg-slate-900/80 border border-slate-800 hover:border-indigo-500/40 cursor-pointer">
+                        <div class="flex items-center gap-3">
+                            <input type="checkbox" value="${m.id}" class="roster-checkbox w-4 h-4 rounded accent-indigo-600" ${activeIds.has(m.id) ? 'checked' : ''}>
+                            <span class="text-sm font-medium text-white">${m.name}</span>
+                        </div>
+                        <span class="text-xs text-slate-500">${m.nickname || ''}</span>
+                    </label>
+                `).join('');
+            }
+            openModal('select-roster-modal');
+        }
+
+        function openRecordCollectionModal(preselectedMemberId = '') {
+            const trip = getActiveTrip();
+            document.getElementById('edit-collection-id').value = '';
+            document.getElementById('collection-modal-title').textContent = 'Record Money Collection';
+            const select = document.getElementById('col-member-id');
+            select.innerHTML = (trip.roster || []).map(r => {
+                const m = getMemberById(r.memberId);
+                return `<option value="${m.id}" ${m.id === preselectedMemberId ? 'selected' : ''}>${m.name}</option>`;
+            }).join('');
+            document.getElementById('col-amount').value = '';
+            document.getElementById('col-deduct').value = '0';
+            document.getElementById('col-date').value = new Date().toISOString().split('T')[0];
+            document.getElementById('col-note').value = '';
+            openModal('collection-modal');
+        }
+
+        function openEditCollectionModal(colId) {
+            const trip = getActiveTrip();
+            const col = (trip.collections || []).find(c => c.id === colId);
+            if (!col) return;
+            openRecordCollectionModal(col.memberId);
+            document.getElementById('edit-collection-id').value = col.id;
+            document.getElementById('collection-modal-title').textContent = 'Edit Collection Record';
+            document.getElementById('col-amount').value = col.amount;
+            document.getElementById('col-deduct').value = col.deduct || 0;
+            document.getElementById('col-method').value = col.method || 'Cash';
+            document.getElementById('col-date').value = col.date || '';
+            document.getElementById('col-note').value = col.note || '';
+        }
+
+        function openDirectoryMemberModal(memberId = '') {
+            document.getElementById('edit-dir-member-id').value = memberId;
+            if (memberId) {
+                const m = getMemberById(memberId);
+                document.getElementById('dir-modal-title').textContent = 'Edit Crew Member';
+                document.getElementById('dir-name').value = m.name;
+                document.getElementById('dir-nickname').value = m.nickname || '';
+                document.getElementById('dir-phone').value = m.phone || '';
+            } else {
+                document.getElementById('dir-modal-title').textContent = 'Add New Crew Member';
+                document.getElementById('dir-name').value = '';
+                document.getElementById('dir-nickname').value = '';
+                document.getElementById('dir-phone').value = '';
+            }
+            openModal('directory-member-modal');
+        }
+
+        function showToast(message) {
+            const toast = document.getElementById('toast-notification');
+            const msgEl = document.getElementById('toast-message');
+            if (!toast || !msgEl) return;
+            msgEl.textContent = message;
+            toast.classList.remove('translate-y-24', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('translate-y-24', 'opacity-0');
+            }, 3000);
+        }
+
+        function copyWhatsAppSummary() {
+            const trip = getActiveTrip();
+            const metrics = calculateTripMetrics(trip);
+
+            let text = `*🧾 ${trip.title.toUpperCase()} - BUDGET SUMMARY*\n`;
+            text += `📅 Date: ${trip.date || 'N/A'}\n`;
+            text += `━━━━━━━━━━━━━━━━━━━━\n`;
+            text += `💰 *Total Expenses:* ${formatLKR(metrics.totalExpenses)}\n`;
+            text += `📥 *Total Collected:* ${formatLKR(metrics.totalCollected)}\n`;
+            text += `👥 *Per Head (${metrics.activeCount} pax):* ${formatLKR(metrics.perHeadShare)}\n\n`;
+
+            text += `*📊 MEMBER BALANCES:*\n`;
+            metrics.memberStats.forEach(ms => {
+                if (ms.absent) {
+                    text += `• ${ms.member.name}: Absent\n`;
+                } else {
+                    const status = ms.balance >= 0
+                        ? `Gets +${formatLKR(ms.balance)}`
+                        : `Pays -${formatLKR(Math.abs(ms.balance))}`;
+                    text += `• ${ms.member.name}: Paid ${formatLKR(ms.totalContributed)} (${status})\n`;
+                }
+            });
+
+            if (metrics.settlements.length > 0) {
+                text += `\n*💸 WHO PAYS WHOM:*\n`;
+                metrics.settlements.forEach(s => {
+                    text += `👉 *${s.from}* ➡️ *${s.to}*: ${formatLKR(s.amount)}\n`;
+                });
+            }
+
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            document.body.appendChild(textarea);
+            textarea.select();
+            document.execCommand('copy');
+            document.body.removeChild(textarea);
+
+            showToast('WhatsApp Summary copied to clipboard!');
+        }
+
+        function selectTrip(tripId) {
+            state.activeTripId = tripId;
+            renderAll();
+        }
+
+        function confirmDeleteTrip() {
+            const trip = getActiveTrip();
+            if (!trip) return;
+            if (state.trips.length <= 1) {
+                showToast('At least one trip must remain!');
+                return;
+            }
+            document.getElementById('confirm-modal-title').textContent = `Delete "${trip.title}"?`;
+            document.getElementById('confirm-modal-desc').textContent = 'This will permanently delete this trip and all its expenses & collections from the cloud.';
+            const yesBtn = document.getElementById('confirm-yes-btn');
+            yesBtn.className = 'flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold';
+            yesBtn.textContent = 'Yes, Delete';
+            yesBtn.onclick = async () => {
+                const delId = trip.id;
+                const delTitle = trip.title;
+                state.trips = state.trips.filter(t => t.id !== delId);
+                state.activeTripId = state.trips[0].id;
+                await deleteTripFromFirestore(delId);
+                renderAll();
+                closeModal('confirm-modal');
+                showToast(`Deleted "${delTitle}"`);
+            };
+            openModal('confirm-modal');
+        }
+
+        function handleAddExpense(e) {
+            e.preventDefault();
+            const trip = getActiveTrip();
+            const title = document.getElementById('exp-title').value.trim();
+            const amount = parseFloat(document.getElementById('exp-amount').value) || 0;
+            const category = document.getElementById('exp-category').value;
+            const paidBy = document.getElementById('exp-paid-by').value || 'pool';
+            const note = document.getElementById('exp-note').value.trim();
+
+            if (!title || amount <= 0) return;
+
+            trip.expenses = trip.expenses || [];
+            trip.expenses.unshift({
+                id: 'exp_' + Date.now(),
+                title,
+                amount,
+                category,
+                paidBy,
+                note
+            });
+
+            saveTripToFirestore(trip);
+            renderAll();
+            closeModal('add-expense-modal');
+            e.target.reset();
+            showToast(`Added "${title}" (${formatLKR(amount)})`);
+        }
+
+        function deleteExpense(expId) {
+            const trip = getActiveTrip();
+            trip.expenses = trip.expenses.filter(e => e.id !== expId);
+            saveTripToFirestore(trip);
+            renderAll();
+            showToast('Expense removed');
+        }
+
+        function handleQuickAddMemberToRoster(e) {
+            e.preventDefault();
+            const input = document.getElementById('quick-member-name');
+            const name = input.value.trim();
+            if (!name) return;
+
+            const newMem = {
+                id: 'mem_' + Date.now(),
+                name,
+                nickname: '',
+                phone: '',
+                color: 'from-indigo-500 to-violet-600'
+            };
+            state.directory.unshift(newMem);
+
+            const trip = getActiveTrip();
+            trip.roster = trip.roster || [];
+            trip.roster.push({ memberId: newMem.id, absent: false });
+
+            saveDirectoryMemberToFirestore(newMem);
+            saveTripToFirestore(trip);
+            input.value = '';
+            openSelectRosterModal();
+            renderAll();
+            showToast(`Added "${name}" to directory & trip!`);
+        }
+
+        function saveTripRosterSelection() {
+            const trip = getActiveTrip();
+            const checkboxes = document.querySelectorAll('.roster-checkbox:checked');
+            const selectedIds = Array.from(checkboxes).map(cb => cb.value);
+
+            const existingMap = new Map((trip.roster || []).map(r => [r.memberId, r]));
+            trip.roster = selectedIds.map(id => existingMap.get(id) || { memberId: id, absent: false });
+
+            saveTripToFirestore(trip);
+            renderAll();
+            closeModal('select-roster-modal');
+            showToast(`Updated trip crew (${trip.roster.length} members)`);
+        }
+
+        function toggleRosterAbsent(memberId) {
+            const trip = getActiveTrip();
+            const item = (trip.roster || []).find(r => r.memberId === memberId);
+            if (!item) return;
+            item.absent = !item.absent;
+            saveTripToFirestore(trip);
+            renderAll();
+            const mem = getMemberById(memberId);
+            showToast(item.absent ? `${mem.name} marked Absent` : `${mem.name} marked Attending`);
+        }
+
+        function removeMemberFromTrip(memberId) {
+            const trip = getActiveTrip();
+            trip.roster = (trip.roster || []).filter(r => r.memberId !== memberId);
+            saveTripToFirestore(trip);
+            renderAll();
+            showToast('Member removed from this trip');
+        }
+
+        function handleSaveCollection(e) {
+            e.preventDefault();
+            const trip = getActiveTrip();
+            const editId = document.getElementById('edit-collection-id').value;
+            const memberId = document.getElementById('col-member-id').value;
+            const amount = parseFloat(document.getElementById('col-amount').value) || 0;
+            const deduct = parseFloat(document.getElementById('col-deduct').value) || 0;
+            const method = document.getElementById('col-method').value;
+            const date = document.getElementById('col-date').value;
+            const note = document.getElementById('col-note').value.trim();
+
+            if (!memberId) return;
+
+            trip.collections = trip.collections || [];
+            const member = getMemberById(memberId);
+
+            if (editId) {
+                const idx = trip.collections.findIndex(c => c.id === editId);
+                if (idx !== -1) {
+                    trip.collections[idx] = { ...trip.collections[idx], memberId, amount, deduct, method, date, note };
+                }
+                showToast(`Updated payment for ${member.name}`);
+            } else {
+                trip.collections.unshift({
+                    id: 'col_' + Date.now(),
+                    memberId,
+                    amount,
+                    deduct,
+                    method,
+                    date,
+                    note
+                });
+                showToast(`Collected ${formatLKR(amount)} from ${member.name}`);
+            }
+
+            saveTripToFirestore(trip);
+            renderAll();
+            closeModal('collection-modal');
+        }
+
+        function deleteCollection(colId) {
+            const trip = getActiveTrip();
+            trip.collections = (trip.collections || []).filter(c => c.id !== colId);
+            saveTripToFirestore(trip);
+            renderAll();
+            showToast('Payment record deleted');
+        }
+
+        function handleSaveDirectoryMember(e) {
+            e.preventDefault();
+            const editId = document.getElementById('edit-dir-member-id').value;
+            const name = document.getElementById('dir-name').value.trim();
+            const nickname = document.getElementById('dir-nickname').value.trim();
+            const phone = document.getElementById('dir-phone').value.trim();
+            const color = document.querySelector('input[name="dir-color"]:checked')?.value || 'from-indigo-500 to-violet-600';
+
+            if (!name) return;
+
+            if (editId) {
+                const idx = state.directory.findIndex(m => m.id === editId);
+                if (idx !== -1) {
+                    state.directory[idx] = { ...state.directory[idx], name, nickname, phone, color };
+                    saveDirectoryMemberToFirestore(state.directory[idx]);
+                }
+                showToast(`Updated ${name}`);
+            } else {
+                const newMem = {
+                    id: 'mem_' + Date.now(),
+                    name,
+                    nickname,
+                    phone,
+                    color
+                };
+                state.directory.unshift(newMem);
+                saveDirectoryMemberToFirestore(newMem);
+                showToast(`Added ${name} to Master Directory`);
+            }
+
+            renderAll();
+            closeModal('directory-member-modal');
+        }
+
+        function deleteDirectoryMember(memberId) {
+            state.directory = state.directory.filter(m => m.id !== memberId);
+            deleteDirectoryMemberFromFirestore(memberId);
+            renderAll();
+            showToast('Removed from Master Directory');
+        }
+
+        function handleCreateTrip(e) {
+            e.preventDefault();
+            const title = document.getElementById('trip-title').value.trim();
+            const date = document.getElementById('trip-date').value.trim();
+
+            if (!title) return;
+
+            const newTrip = {
+                id: 'trip_' + Date.now(),
+                title,
+                date: date || new Date().toISOString().split('T')[0],
+                order: 0,
+                roster: [],
+                collections: [],
+                expenses: []
+            };
+
+            state.trips.unshift(newTrip);
+            state.activeTripId = newTrip.id;
+            saveTripToFirestore(newTrip);
+            renderAll();
+            closeModal('new-trip-modal');
+            e.target.reset();
+            switchTab('trip-crew');
+            showToast(`Created "${title}"! Now select trip members.`);
+        }
+
+        function confirmResetData() {
+            document.getElementById('confirm-modal-title').textContent = 'Restore Default Spreadsheet Data?';
+            document.getElementById('confirm-modal-desc').textContent = 'This will upload the original trips and members into your Firebase Cloud Database.';
+            const yesBtn = document.getElementById('confirm-yes-btn');
+            yesBtn.className = 'flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold';
+            yesBtn.textContent = 'Yes, Sync Now';
+            yesBtn.onclick = async () => {
+                await seedInitialFirestoreData();
+                closeModal('confirm-modal');
+                showToast('Restored all original spreadsheet data to Cloud!');
+            };
+            openModal('confirm-modal');
+        }
+
+        window.selectTrip = selectTrip;
+        window.confirmDeleteTrip = confirmDeleteTrip;
+        window.switchTab = switchTab;
+        window.openModal = openModal;
+        window.closeModal = closeModal;
+        window.handleAddExpense = handleAddExpense;
+        window.deleteExpense = deleteExpense;
+        window.openSelectRosterModal = openSelectRosterModal;
+        window.handleQuickAddMemberToRoster = handleQuickAddMemberToRoster;
+        window.saveTripRosterSelection = saveTripRosterSelection;
+        window.toggleRosterAbsent = toggleRosterAbsent;
+        window.removeMemberFromTrip = removeMemberFromTrip;
+        window.openRecordCollectionModal = openRecordCollectionModal;
+        window.openEditCollectionModal = openEditCollectionModal;
+        window.handleSaveCollection = handleSaveCollection;
+        window.deleteCollection = deleteCollection;
+        window.openDirectoryMemberModal = openDirectoryMemberModal;
+        window.handleSaveDirectoryMember = handleSaveDirectoryMember;
+        window.deleteDirectoryMember = deleteDirectoryMember;
+        window.handleCreateTrip = handleCreateTrip;
+        window.confirmResetData = confirmResetData;
+        window.copyWhatsAppSummary = copyWhatsAppSummary;
+        window.renderExpenses = renderExpenses;
+        window.renderDirectory = renderDirectory;
+
+        window.onload = function() {
+            renderAll();
+            initFirebaseSync();
+        };
+    </script>
+</body>
+</html>
