@@ -36,7 +36,7 @@
             background-attachment: fixed;
         }
         .glass-card {
-            background: rgba(15, 23, 42, 0.65);
+            background: rgba(15, 23, 42, 0.72);
             backdrop-filter: blur(16px);
             -webkit-backdrop-filter: blur(16px);
         }
@@ -53,216 +53,352 @@
 </head>
 <body class="min-h-screen antialiased selection:bg-indigo-500 selection:text-white pb-24">
 
-    <!-- Top Navigation Header -->
-    <header class="sticky top-0 z-30 border-b border-slate-800/80 bg-slate-950/80 backdrop-blur-xl">
-        <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
-            <div class="flex items-center gap-3">
-                <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-indigo-600 to-violet-500 flex items-center justify-center shadow-lg shadow-indigo-500/30">
-                    <i data-lucide="compass" class="w-6 h-6 text-white"></i>
+    <!-- ========================================== -->
+    <!-- ROLE-BASED LOGIN OVERLAY                   -->
+    <!-- ========================================== -->
+    <div id="login-screen" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/95 backdrop-blur-xl p-4 overflow-y-auto">
+        <div class="glass-card w-full max-w-md rounded-3xl border border-slate-800 p-6 sm:p-8 space-y-6 shadow-2xl animate-fade-up my-auto">
+            <div class="text-center space-y-2">
+                <div class="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-tr from-indigo-600 to-violet-500 flex items-center justify-center shadow-lg shadow-indigo-500/30 mb-3">
+                    <i data-lucide="compass" class="w-8 h-8 text-white"></i>
                 </div>
+                <h1 class="font-display text-2xl font-extrabold text-white tracking-tight">Trip & Party Ledger</h1>
+                <p class="text-xs text-slate-400">Select your access role to continue</p>
+            </div>
+
+            <!-- 1. Crew Member (Viewer Access) -->
+            <button onclick="loginAsUser()" class="w-full p-4 rounded-2xl bg-slate-900/90 hover:bg-slate-800/90 border border-slate-700/80 hover:border-emerald-500/40 flex items-center justify-between transition-all group">
+                <div class="flex items-center gap-3.5 text-left">
+                    <div class="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center shrink-0">
+                        <i data-lucide="users" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-semibold text-white text-sm group-hover:text-emerald-300 transition-colors">Crew Member (User)</h3>
+                        <p class="text-[11px] text-slate-400">View expenses, shares & summaries (No PIN)</p>
+                    </div>
+                </div>
+                <i data-lucide="arrow-right" class="w-4 h-4 text-slate-500 group-hover:text-emerald-400 transition-colors"></i>
+            </button>
+
+            <div class="relative flex items-center py-1">
+                <div class="flex-grow border-t border-slate-800"></div>
+                <span class="shrink-0 px-3 text-[11px] uppercase tracking-wider text-slate-500 font-semibold">Organizer / Admin Access</span>
+                <div class="flex-grow border-t border-slate-800"></div>
+            </div>
+
+            <!-- 2. Admin / Super Admin PIN Login -->
+            <form onsubmit="handleAdminLogin(event)" class="space-y-3">
                 <div>
-                    <div class="flex items-center gap-2">
-                        <h1 class="font-display text-lg sm:text-2xl font-extrabold tracking-tight bg-gradient-to-r from-white via-slate-200 to-indigo-200 bg-clip-text text-transparent">
-                            Trip & Party Ledger
-                        </h1>
-                        <span id="cloud-sync-badge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/25">
-                            <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
-                            Connecting...
-                        </span>
+                    <label class="block text-xs font-medium text-slate-400 mb-1.5">Enter Admin or Super Admin PIN</label>
+                    <div class="relative">
+                        <i data-lucide="key-round" class="w-4 h-4 text-indigo-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                        <input type="password" id="login-pin-input" inputmode="numeric" required placeholder="••••" class="w-full pl-10 pr-4 py-3 rounded-xl bg-slate-900 border border-slate-700 text-center tracking-[0.4em] font-display font-bold text-lg text-white focus:outline-none focus:border-indigo-500">
                     </div>
-                    <p class="text-xs text-slate-400">Real-time Cloud Split & Expense Tracker</p>
                 </div>
+                <button type="submit" class="w-full py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white font-semibold text-sm shadow-lg shadow-indigo-500/25 transition-all">
+                    Unlock Organizer Controls
+                </button>
+            </form>
+
+            <!-- 3. Super Admin Recovery Toggle -->
+            <div class="text-center pt-1">
+                <button type="button" onclick="toggleRecoveryBox()" class="text-xs text-slate-400 hover:text-indigo-300 underline underline-offset-4 transition-colors">
+                    Forgot Super Admin PIN?
+                </button>
             </div>
 
-            <div class="flex items-center gap-2">
-                <button onclick="copyWhatsAppSummary()" class="px-3.5 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 text-xs font-semibold flex items-center gap-1.5 transition-all">
-                    <i data-lucide="share-2" class="w-4 h-4"></i>
-                    <span class="hidden sm:inline">WhatsApp Summary</span>
-                    <span class="sm:hidden">Share</span>
-                </button>
-                <button onclick="openModal('new-trip-modal')" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow-lg shadow-indigo-500/25 transition-all">
-                    <i data-lucide="plus" class="w-4 h-4"></i>
-                    <span>New Trip</span>
-                </button>
+            <!-- Recovery Panel (Hidden by default) -->
+            <div id="recovery-panel" class="hidden p-4 rounded-2xl bg-slate-900/95 border border-amber-500/30 space-y-3">
+                <div class="flex items-center gap-2 text-amber-300 text-xs font-semibold">
+                    <i data-lucide="shield-alert" class="w-4 h-4"></i>
+                    <span>Super Admin PIN Recovery</span>
+                </div>
+                <p class="text-[11px] text-slate-400">Enter your Secret Recovery Word (Default: <strong class="text-white">LPE</strong>) to reset Super Admin PIN back to <strong class="text-white">6565</strong>.</p>
+                <form onsubmit="handleRecoverSuperPin(event)" class="space-y-2.5">
+                    <input type="text" id="recovery-word-input" required placeholder="Secret Recovery Word" class="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-amber-500">
+                    <button type="submit" class="w-full py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold">
+                        Reset Super Admin PIN to 6565
+                    </button>
+                </form>
             </div>
         </div>
+    </div>
 
-        <!-- Clean Trip Dropdown Selector -->
-        <div class="max-w-6xl mx-auto px-4 sm:px-6 pb-3.5">
-            <div class="flex items-center gap-2.5">
-                <div class="relative flex-1 sm:max-w-md">
-                    <i data-lucide="map-pin" class="w-4 h-4 text-indigo-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-                    <select id="trip-dropdown" onchange="selectTrip(this.value)" class="w-full appearance-none pl-10 pr-10 py-2.5 rounded-xl bg-slate-900/95 hover:bg-slate-900 border border-indigo-500/40 text-xs sm:text-sm font-semibold text-white shadow-lg shadow-indigo-500/10 focus:outline-none focus:border-indigo-400 cursor-pointer transition-all">
-                        <!-- Populated by JS -->
-                    </select>
-                    <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-                </div>
-                <button onclick="confirmDeleteTrip()" title="Delete Current Trip" class="px-3 py-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 text-xs font-semibold flex items-center gap-1.5 shrink-0 transition-colors">
-                    <i data-lucide="trash-2" class="w-4 h-4"></i>
-                    <span class="hidden sm:inline">Delete Trip</span>
-                </button>
-            </div>
-        </div>
-    </header>
-
-    <!-- Main Container -->
-    <main class="max-w-6xl mx-auto px-4 sm:px-6 pt-6 space-y-6">
-
-        <!-- KPI Summary Cards -->
-        <section id="kpi-grid" class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 animate-fade-up">
-            <!-- Populated by JS -->
-        </section>
-
-        <!-- Primary Navigation Tabs -->
-        <nav class="flex items-center gap-1.5 p-1.5 rounded-2xl bg-slate-900/90 border border-slate-800/80 overflow-x-auto no-scrollbar">
-            <button onclick="switchTab('expenses')" data-tab="expenses" class="tab-btn flex-1 min-w-[110px] py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-600 text-white shadow-lg shadow-indigo-500/25 transition-all flex items-center justify-center gap-2">
-                <i data-lucide="receipt" class="w-4 h-4"></i>
-                <span>Expenses</span>
-            </button>
-            <button onclick="switchTab('trip-crew')" data-tab="trip-crew" class="tab-btn flex-1 min-w-[130px] py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold text-slate-400 hover:text-white transition-all flex items-center justify-center gap-2">
-                <i data-lucide="users" class="w-4 h-4"></i>
-                <span>Crew & Collect</span>
-            </button>
-            <button onclick="switchTab('settle')" data-tab="settle" class="tab-btn flex-1 min-w-[120px] py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold text-slate-400 hover:text-white transition-all flex items-center justify-center gap-2">
-                <i data-lucide="calculator" class="w-4 h-4"></i>
-                <span>Settle Up</span>
-            </button>
-            <button onclick="switchTab('directory')" data-tab="directory" class="tab-btn flex-1 min-w-[115px] py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold text-slate-400 hover:text-white transition-all flex items-center justify-center gap-2">
-                <i data-lucide="contact" class="w-4 h-4"></i>
-                <span>All Members</span>
-            </button>
-        </nav>
-
-        <!-- TAB 1: EXPENSES -->
-        <section id="panel-expenses" class="tab-panel space-y-4 animate-fade-up">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div class="flex flex-1 items-center gap-2">
-                    <div class="relative flex-1">
-                        <i data-lucide="search" class="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
-                        <input type="text" id="expense-search" oninput="renderExpenses()" placeholder="Search bills (liquor, villa, food)..." class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-900/90 border border-slate-800 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500">
+    <!-- ========================================== -->
+    <!-- MAIN APP CONTAINER                         -->
+    <!-- ========================================== -->
+    <div id="app-shell" class="hidden">
+        <!-- Top Navigation Header -->
+        <header class="sticky top-0 z-30 border-b border-slate-800/80 bg-slate-950/80 backdrop-blur-xl">
+            <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-indigo-600 to-violet-500 flex items-center justify-center shadow-lg shadow-indigo-500/30">
+                        <i data-lucide="compass" class="w-6 h-6 text-white"></i>
                     </div>
-                    <select id="expense-filter-cat" onchange="renderExpenses()" class="px-3 py-2.5 rounded-xl bg-slate-900/90 border border-slate-800 text-xs sm:text-sm text-slate-300 focus:outline-none focus:border-indigo-500">
-                        <option value="ALL">All Categories</option>
-                        <option value="Drinks & Liquor">Drinks & Liquor</option>
-                        <option value="Food & Dining">Food & Dining</option>
-                        <option value="Accommodation">Accommodation</option>
-                        <option value="Transport">Transport</option>
-                        <option value="Other">Other</option>
-                    </select>
-                </div>
-                <button onclick="openModal('add-expense-modal')" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 shadow-lg shadow-indigo-500/25 transition-all">
-                    <i data-lucide="plus-circle" class="w-4 h-4"></i>
-                    <span>Add Expense</span>
-                </button>
-            </div>
-
-            <div id="expenses-list" class="space-y-2.5">
-                <!-- Populated by JS -->
-            </div>
-        </section>
-
-        <!-- TAB 2: TRIP CREW & MONEY COLLECTIONS -->
-        <section id="panel-trip-crew" class="tab-panel hidden space-y-6 animate-fade-up">
-            <!-- Roster Section -->
-            <div class="space-y-3">
-                <div class="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                        <h3 class="font-display text-base sm:text-lg font-bold text-white">1. Trip Crew Roster</h3>
-                        <p class="text-xs text-slate-400">Select who is attending this trip & collect money individually</p>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h1 class="font-display text-lg sm:text-2xl font-extrabold tracking-tight bg-gradient-to-r from-white via-slate-200 to-indigo-200 bg-clip-text text-transparent">
+                                Trip & Party Ledger
+                            </h1>
+                            <span id="cloud-sync-badge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/25">
+                                <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
+                                Connecting...
+                            </span>
+                            <span id="role-badge" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+                                User
+                            </span>
+                        </div>
+                        <p class="text-xs text-slate-400">Real-time Cloud Split & Expense Tracker</p>
                     </div>
-                    <button onclick="openSelectRosterModal()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow-lg shadow-indigo-500/20">
-                        <i data-lucide="user-check" class="w-4 h-4"></i>
-                        <span>Select Trip Members</span>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <button onclick="copyWhatsAppSummary()" class="px-3 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 text-xs font-semibold flex items-center gap-1.5 transition-all">
+                        <i data-lucide="share-2" class="w-4 h-4"></i>
+                        <span class="hidden sm:inline">WhatsApp Summary</span>
+                        <span class="sm:hidden">Share</span>
+                    </button>
+                    <button onclick="openModal('new-trip-modal')" class="admin-only hidden px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow-lg shadow-indigo-500/25 transition-all">
+                        <i data-lucide="plus" class="w-4 h-4"></i>
+                        <span>New Trip</span>
+                    </button>
+                    <button onclick="openPinManagerModal()" class="super-admin-only hidden px-3 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30 text-xs font-semibold flex items-center gap-1.5 transition-all">
+                        <i data-lucide="shield-check" class="w-4 h-4"></i>
+                        <span class="hidden sm:inline">Manage PINs</span>
+                    </button>
+                    <button onclick="logoutSession()" title="Switch Role / Logout" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold flex items-center gap-1.5 transition-all">
+                        <i data-lucide="log-out" class="w-4 h-4"></i>
+                        <span class="hidden md:inline">Switch Role</span>
                     </button>
                 </div>
-                <div id="trip-roster-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                    <!-- Populated by JS -->
-                </div>
             </div>
 
-            <!-- Collections History Section -->
-            <div class="space-y-3 pt-2 border-t border-slate-800/80">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                        <h3 class="font-display text-base sm:text-lg font-bold text-white">2. Collected Funds History</h3>
-                        <p class="text-xs text-slate-400">Every advance or installment collected from members</p>
-                    </div>
-                    <button onclick="openRecordCollectionModal()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow-lg shadow-emerald-500/20">
-                        <i data-lucide="banknote" class="w-4 h-4"></i>
-                        <span>+ Record Collection</span>
-                    </button>
-                </div>
-                <div id="collections-list" class="space-y-2">
-                    <!-- Populated by JS -->
-                </div>
-            </div>
-        </section>
-
-        <!-- TAB 3: SETTLEMENTS & SUMMARY -->
-        <section id="panel-settle" class="tab-panel hidden space-y-6 animate-fade-up">
-            <div class="glass-card rounded-2xl border border-slate-800/80 overflow-hidden">
-                <div class="p-4 border-b border-slate-800/80 flex items-center justify-between">
-                    <h3 class="font-display font-bold text-white text-sm sm:text-base">Member Contribution & Balance Sheet</h3>
-                    <span class="text-xs text-slate-400">Includes Pool + Direct Out-of-Pocket</span>
-                </div>
-                <div class="overflow-x-auto">
-                    <table class="w-full text-left border-collapse">
-                        <thead>
-                            <tr class="border-b border-slate-800 bg-slate-900/60 text-[11px] uppercase tracking-wider text-slate-400">
-                                <th class="py-3 px-3">Member</th>
-                                <th class="py-3 px-3 text-right">Total Paid</th>
-                                <th class="py-3 px-3 text-right">Fair Share</th>
-                                <th class="py-3 px-3 text-right">Final Status</th>
-                            </tr>
-                        </thead>
-                        <tbody id="settlement-table-body">
+            <!-- Clean Trip Dropdown Selector -->
+            <div class="max-w-6xl mx-auto px-4 sm:px-6 pb-3.5">
+                <div class="flex items-center gap-2.5">
+                    <div class="relative flex-1 sm:max-w-md">
+                        <i data-lucide="map-pin" class="w-4 h-4 text-indigo-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                        <select id="trip-dropdown" onchange="selectTrip(this.value)" class="w-full appearance-none pl-10 pr-10 py-2.5 rounded-xl bg-slate-900/95 hover:bg-slate-900 border border-indigo-500/40 text-xs sm:text-sm font-semibold text-white shadow-lg shadow-indigo-500/10 focus:outline-none focus:border-indigo-400 cursor-pointer transition-all">
                             <!-- Populated by JS -->
-                        </tbody>
-                    </table>
+                        </select>
+                        <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                    </div>
+                    <button onclick="confirmDeleteTrip()" title="Delete Current Trip" class="admin-only hidden px-3 py-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 text-xs font-semibold flex items-center gap-1.5 shrink-0 transition-colors">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        <span class="hidden sm:inline">Delete Trip</span>
+                    </button>
                 </div>
             </div>
+        </header>
 
-            <div class="space-y-3">
-                <div class="flex items-center justify-between">
+        <!-- Main Container -->
+        <main class="max-w-6xl mx-auto px-4 sm:px-6 pt-6 space-y-6">
+
+            <!-- KPI Summary Cards -->
+            <section id="kpi-grid" class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 animate-fade-up">
+                <!-- Populated by JS -->
+            </section>
+
+            <!-- Primary Navigation Tabs -->
+            <nav class="flex items-center gap-1.5 p-1.5 rounded-2xl bg-slate-900/90 border border-slate-800/80 overflow-x-auto no-scrollbar">
+                <button onclick="switchTab('expenses')" data-tab="expenses" class="tab-btn flex-1 min-w-[110px] py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-600 text-white shadow-lg shadow-indigo-500/25 transition-all flex items-center justify-center gap-2">
+                    <i data-lucide="receipt" class="w-4 h-4"></i>
+                    <span>Expenses</span>
+                </button>
+                <button onclick="switchTab('trip-crew')" data-tab="trip-crew" class="tab-btn flex-1 min-w-[130px] py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold text-slate-400 hover:text-white transition-all flex items-center justify-center gap-2">
+                    <i data-lucide="users" class="w-4 h-4"></i>
+                    <span>Crew & Collect</span>
+                </button>
+                <button onclick="switchTab('settle')" data-tab="settle" class="tab-btn flex-1 min-w-[120px] py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold text-slate-400 hover:text-white transition-all flex items-center justify-center gap-2">
+                    <i data-lucide="calculator" class="w-4 h-4"></i>
+                    <span>Settle Up</span>
+                </button>
+                <button onclick="switchTab('directory')" data-tab="directory" class="tab-btn flex-1 min-w-[115px] py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold text-slate-400 hover:text-white transition-all flex items-center justify-center gap-2">
+                    <i data-lucide="contact" class="w-4 h-4"></i>
+                    <span>All Members</span>
+                </button>
+            </nav>
+
+            <!-- TAB 1: EXPENSES -->
+            <section id="panel-expenses" class="tab-panel space-y-4 animate-fade-up">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="flex flex-1 items-center gap-2">
+                        <div class="relative flex-1">
+                            <i data-lucide="search" class="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                            <input type="text" id="expense-search" oninput="renderExpenses()" placeholder="Search bills (liquor, villa, food)..." class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-900/90 border border-slate-800 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500">
+                        </div>
+                        <select id="expense-filter-cat" onchange="renderExpenses()" class="px-3 py-2.5 rounded-xl bg-slate-900/90 border border-slate-800 text-xs sm:text-sm text-slate-300 focus:outline-none focus:border-indigo-500">
+                            <option value="ALL">All Categories</option>
+                            <option value="Drinks & Liquor">Drinks & Liquor</option>
+                            <option value="Food & Dining">Food & Dining</option>
+                            <option value="Accommodation">Accommodation</option>
+                            <option value="Transport">Transport</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+                    <button onclick="openModal('add-expense-modal')" class="admin-only hidden px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 shadow-lg shadow-indigo-500/25 transition-all">
+                        <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                        <span>Add Expense</span>
+                    </button>
+                </div>
+
+                <div id="expenses-list" class="space-y-2.5">
+                    <!-- Populated by JS -->
+                </div>
+            </section>
+
+            <!-- TAB 2: TRIP CREW & MONEY COLLECTIONS -->
+            <section id="panel-trip-crew" class="tab-panel hidden space-y-6 animate-fade-up">
+                <div class="space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h3 class="font-display text-base sm:text-lg font-bold text-white">1. Trip Crew Roster</h3>
+                            <p class="text-xs text-slate-400">Members attending this trip & their individual contributions</p>
+                        </div>
+                        <button onclick="openSelectRosterModal()" class="admin-only hidden px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow-lg shadow-indigo-500/20">
+                            <i data-lucide="user-check" class="w-4 h-4"></i>
+                            <span>Select Trip Members</span>
+                        </button>
+                    </div>
+                    <div id="trip-roster-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+
+                <div class="space-y-3 pt-2 border-t border-slate-800/80">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h3 class="font-display text-base sm:text-lg font-bold text-white">2. Collected Funds History</h3>
+                            <p class="text-xs text-slate-400">Every advance or installment collected from members</p>
+                        </div>
+                        <button onclick="openRecordCollectionModal()" class="admin-only hidden px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow-lg shadow-emerald-500/20">
+                            <i data-lucide="banknote" class="w-4 h-4"></i>
+                            <span>+ Record Collection</span>
+                        </button>
+                    </div>
+                    <div id="collections-list" class="space-y-2">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 3: SETTLEMENTS & SUMMARY -->
+            <section id="panel-settle" class="tab-panel hidden space-y-6 animate-fade-up">
+                <div class="glass-card rounded-2xl border border-slate-800/80 overflow-hidden">
+                    <div class="p-4 border-b border-slate-800/80 flex items-center justify-between">
+                        <h3 class="font-display font-bold text-white text-sm sm:text-base">Member Contribution & Balance Sheet</h3>
+                        <span class="text-xs text-slate-400">Includes Pool + Direct Out-of-Pocket</span>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="border-b border-slate-800 bg-slate-900/60 text-[11px] uppercase tracking-wider text-slate-400">
+                                    <th class="py-3 px-3">Member</th>
+                                    <th class="py-3 px-3 text-right">Total Paid</th>
+                                    <th class="py-3 px-3 text-right">Fair Share</th>
+                                    <th class="py-3 px-3 text-right">Final Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="settlement-table-body">
+                                <!-- Populated by JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="space-y-3">
                     <div>
                         <h3 class="font-display font-bold text-white text-base">Who Pays Whom (Direct Settlements)</h3>
                         <p class="text-xs text-slate-400">Exact transfers needed if someone paid extra out-of-pocket</p>
                     </div>
+                    <div id="direct-settlements-list" class="space-y-2.5">
+                        <!-- Populated by JS -->
+                    </div>
                 </div>
-                <div id="direct-settlements-list" class="space-y-2.5">
+            </section>
+
+            <!-- TAB 4: ALL MEMBERS MASTER DIRECTORY -->
+            <section id="panel-directory" class="tab-panel hidden space-y-4 animate-fade-up">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="relative flex-1">
+                        <i data-lucide="search" class="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                        <input type="text" id="directory-search" oninput="renderDirectory()" placeholder="Search all friends..." class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-900/90 border border-slate-800 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500">
+                    </div>
+                    <div class="admin-only hidden flex items-center gap-2">
+                        <button onclick="confirmResetData()" class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold flex items-center gap-1.5">
+                            <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                            <span>Sync Sheet Defaults</span>
+                        </button>
+                        <button onclick="openDirectoryMemberModal()" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-semibold flex items-center gap-1.5 shadow-lg shadow-indigo-500/25">
+                            <i data-lucide="user-plus" class="w-4 h-4"></i>
+                            <span>Add Member</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div id="directory-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                     <!-- Populated by JS -->
                 </div>
-            </div>
-        </section>
-
-        <!-- TAB 4: ALL MEMBERS MASTER DIRECTORY -->
-        <section id="panel-directory" class="tab-panel hidden space-y-4 animate-fade-up">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div class="relative flex-1">
-                    <i data-lucide="search" class="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
-                    <input type="text" id="directory-search" oninput="renderDirectory()" placeholder="Search all friends..." class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-900/90 border border-slate-800 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500">
-                </div>
-                <div class="flex items-center gap-2">
-                    <button onclick="confirmResetData()" class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold flex items-center gap-1.5">
-                        <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
-                        <span>Sync Sheet Defaults</span>
-                    </button>
-                    <button onclick="openDirectoryMemberModal()" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-semibold flex items-center gap-1.5 shadow-lg shadow-indigo-500/25">
-                        <i data-lucide="user-plus" class="w-4 h-4"></i>
-                        <span>Add Member</span>
-                    </button>
-                </div>
-            </div>
-
-            <div id="directory-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                <!-- Populated by JS -->
-            </div>
-        </section>
-    </main>
+            </section>
+        </main>
+    </div>
 
     <!-- ========================================== -->
     <!-- MODALS                                     -->
     <!-- ========================================== -->
+
+    <!-- Super Admin PIN Manager Modal -->
+    <div id="pin-manager-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4 overflow-y-auto">
+        <div class="glass-card w-full max-w-lg rounded-3xl border border-slate-800 p-6 space-y-5 animate-fade-up my-auto">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="shield-check" class="w-5 h-5 text-amber-400"></i>
+                    <h3 class="font-display text-lg font-bold text-white">Super Admin — Manage PINs</h3>
+                </div>
+                <button onclick="closeModal('pin-manager-modal')" class="p-1.5 rounded-lg text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+
+            <!-- Create New Organizer PIN -->
+            <div class="space-y-2.5">
+                <h4 class="text-xs font-semibold uppercase tracking-wider text-indigo-300">Create New Organizer PIN</h4>
+                <form onsubmit="handleCreateAdminPin(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <input type="text" id="new-admin-label" required placeholder="Organizer Name (e.g. Koda)" class="sm:col-span-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-indigo-500">
+                    <input type="text" id="new-admin-pin" inputmode="numeric" required placeholder="PIN (e.g. 2244)" class="sm:col-span-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-indigo-500">
+                    <button type="submit" class="py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold">
+                        + Create PIN
+                    </button>
+                </form>
+            </div>
+
+            <!-- Active Organizer PINs List -->
+            <div class="space-y-2">
+                <h4 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Active Organizer PINs</h4>
+                <div id="admin-pins-list" class="space-y-2 max-h-44 overflow-y-auto pr-1">
+                    <!-- Populated by JS -->
+                </div>
+            </div>
+
+            <!-- Super Admin Own PIN & Recovery Settings -->
+            <div class="pt-3 border-t border-slate-800 space-y-2.5">
+                <h4 class="text-xs font-semibold uppercase tracking-wider text-amber-300">Super Admin Security Settings</h4>
+                <form onsubmit="handleUpdateSuperSecurity(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <div>
+                        <label class="block text-[10px] text-slate-400 mb-1">Your Super PIN</label>
+                        <input type="text" id="super-pin-edit" inputmode="numeric" required class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] text-slate-400 mb-1">Recovery Word</label>
+                        <input type="text" id="recovery-word-edit" required class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white">
+                    </div>
+                    <div class="flex items-end">
+                        <button type="submit" class="w-full py-2 px-3 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold">
+                            Update Security
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
 
     <!-- 1. Add Expense Modal -->
     <div id="add-expense-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
@@ -444,8 +580,8 @@
     <!-- 6. Confirm Reset / Delete Modal -->
     <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
         <div class="glass-card w-full max-w-sm rounded-3xl border border-slate-800 p-6 space-y-4 text-center">
-            <h3 id="confirm-modal-title" class="font-display text-lg font-bold text-white">Restore Default Spreadsheet Data?</h3>
-            <p id="confirm-modal-desc" class="text-xs text-slate-400">This will upload the original trips and members into your Firebase Cloud Database.</p>
+            <h3 id="confirm-modal-title" class="font-display text-lg font-bold text-white">Confirm Action</h3>
+            <p id="confirm-modal-desc" class="text-xs text-slate-400">Are you sure?</p>
             <div class="flex gap-2">
                 <button onclick="closeModal('confirm-modal')" class="flex-1 py-2.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold">Cancel</button>
                 <button id="confirm-yes-btn" class="flex-1 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-semibold">Yes, Confirm</button>
@@ -467,7 +603,6 @@
         import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
         import { getFirestore, doc, setDoc, onSnapshot, collection, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-        // Configured with your Firebase project: trip-budget-app-36265
         const defaultFirebaseConfig = {
             apiKey: "AIzaSyAgVAIb5kfbsdH4URqSKO-OCYHJsMuT2CQ",
             authDomain: "trip-budget-app-36265.firebaseapp.com",
@@ -488,6 +623,7 @@
         let isInitialSeedDone = false;
         let directoryLoaded = false;
         let tripsLoaded = false;
+
         const INITIAL_DIRECTORY = [
             { id: 'mem_kodagoda', name: 'KD.T.N.Kodagoda', nickname: 'Koda', phone: '', color: 'from-indigo-500 to-violet-600' },
             { id: 'mem_sachintha', name: 'Sachintha Lahiru', nickname: 'Sachi', phone: '', color: 'from-emerald-500 to-teal-600' },
@@ -711,8 +847,204 @@
             directory: JSON.parse(JSON.stringify(INITIAL_DIRECTORY)),
             trips: JSON.parse(JSON.stringify(INITIAL_TRIPS)),
             activeTripId: 'ambewela-2026',
-            activeTab: 'expenses'
+            activeTab: 'expenses',
+            role: null, // 'super' | 'admin' | 'user'
+            adminName: '',
+            authSettings: {
+                superPin: '6565',
+                recoveryWord: 'LPE',
+                adminPins: []
+            }
         };
+
+        function isAdminRole() {
+            return state.role === 'super' || state.role === 'admin';
+        }
+
+        function applyRoleUI() {
+            const loginScreen = document.getElementById('login-screen');
+            const appShell = document.getElementById('app-shell');
+            const roleBadge = document.getElementById('role-badge');
+
+            if (!state.role) {
+                loginScreen.classList.remove('hidden');
+                loginScreen.classList.add('flex');
+                appShell.classList.add('hidden');
+                if (window.lucide) lucide.createIcons();
+                return;
+            }
+
+            loginScreen.classList.add('hidden');
+            loginScreen.classList.remove('flex');
+            appShell.classList.remove('hidden');
+
+            document.querySelectorAll('.admin-only').forEach(el => {
+                el.classList.toggle('hidden', !isAdminRole());
+            });
+
+            document.querySelectorAll('.super-admin-only').forEach(el => {
+                el.classList.toggle('hidden', state.role !== 'super');
+            });
+
+            if (roleBadge) {
+                if (state.role === 'super') {
+                    roleBadge.className = 'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30';
+                    roleBadge.textContent = 'Super Admin';
+                } else if (state.role === 'admin') {
+                    roleBadge.className = 'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30';
+                    roleBadge.textContent = `Organizer (${state.adminName})`;
+                } else {
+                    roleBadge.className = 'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/25';
+                    roleBadge.textContent = 'Crew Member (View Only)';
+                }
+            }
+
+            renderAll();
+        }
+
+        function loginAsUser() {
+            state.role = 'user';
+            state.adminName = 'Crew Member';
+            applyRoleUI();
+            showToast('Logged in as Crew Member (View Only)');
+        }
+
+        function handleAdminLogin(e) {
+            e.preventDefault();
+            const pinInput = document.getElementById('login-pin-input');
+            const enteredPin = (pinInput.value || '').trim();
+
+            if (enteredPin === state.authSettings.superPin) {
+                state.role = 'super';
+                state.adminName = 'Super Admin';
+                pinInput.value = '';
+                applyRoleUI();
+                showToast('Welcome Super Admin! Full controls unlocked.');
+                return;
+            }
+
+            const matchedAdmin = (state.authSettings.adminPins || []).find(p => p.pin === enteredPin);
+            if (matchedAdmin) {
+                state.role = 'admin';
+                state.adminName = matchedAdmin.label;
+                pinInput.value = '';
+                applyRoleUI();
+                showToast(`Welcome ${matchedAdmin.label}! Organizer mode active.`);
+                return;
+            }
+
+            showToast('Invalid PIN! Try again or continue as Crew Member.');
+            pinInput.value = '';
+        }
+
+        function logoutSession() {
+            state.role = null;
+            state.adminName = '';
+            applyRoleUI();
+        }
+
+        function toggleRecoveryBox() {
+            const panel = document.getElementById('recovery-panel');
+            if (panel) panel.classList.toggle('hidden');
+        }
+
+        async function handleRecoverSuperPin(e) {
+            e.preventDefault();
+            const wordInput = document.getElementById('recovery-word-input');
+            const enteredWord = (wordInput.value || '').trim();
+            const expectedWord = (state.authSettings.recoveryWord || 'LPE').trim();
+
+            if (enteredWord.toLowerCase() === expectedWord.toLowerCase()) {
+                state.authSettings.superPin = '6565';
+                await saveAuthSettingsToFirestore();
+                wordInput.value = '';
+                document.getElementById('recovery-panel').classList.add('hidden');
+                showToast('Super Admin PIN reset to 6565!');
+            } else {
+                showToast('Incorrect Recovery Word!');
+            }
+        }
+
+        function openPinManagerModal() {
+            if (state.role !== 'super') return;
+            document.getElementById('super-pin-edit').value = state.authSettings.superPin;
+            document.getElementById('recovery-word-edit').value = state.authSettings.recoveryWord;
+            renderAdminPinsList();
+            openModal('pin-manager-modal');
+        }
+
+        function renderAdminPinsList() {
+            const container = document.getElementById('admin-pins-list');
+            if (!container) return;
+            const pins = state.authSettings.adminPins || [];
+            if (pins.length === 0) {
+                container.innerHTML = `<p class="text-xs text-slate-500 text-center py-3">No extra organizer PINs created yet.</p>`;
+                return;
+            }
+            container.innerHTML = pins.map(p => `
+                <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-900 border border-slate-800">
+                    <div>
+                        <span class="text-xs font-semibold text-white">${p.label}</span>
+                        <span class="ml-2 text-xs font-mono px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/25">PIN: ${p.pin}</span>
+                    </div>
+                    <button onclick="deleteAdminPin('${p.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            `).join('');
+            if (window.lucide) lucide.createIcons();
+        }
+
+        async function handleCreateAdminPin(e) {
+            e.preventDefault();
+            if (state.role !== 'super') return;
+            const label = document.getElementById('new-admin-label').value.trim();
+            const pin = document.getElementById('new-admin-pin').value.trim();
+            if (!label || !pin) return;
+
+            if (pin === state.authSettings.superPin || (state.authSettings.adminPins || []).some(p => p.pin === pin)) {
+                showToast('This PIN is already in use!');
+                return;
+            }
+
+            state.authSettings.adminPins = state.authSettings.adminPins || [];
+            state.authSettings.adminPins.push({ id: 'pin_' + Date.now(), label, pin });
+            await saveAuthSettingsToFirestore();
+            e.target.reset();
+            renderAdminPinsList();
+            showToast(`Created Admin PIN for ${label}`);
+        }
+
+        async function deleteAdminPin(pinId) {
+            if (state.role !== 'super') return;
+            state.authSettings.adminPins = (state.authSettings.adminPins || []).filter(p => p.id !== pinId);
+            await saveAuthSettingsToFirestore();
+            renderAdminPinsList();
+            showToast('Organizer PIN deleted');
+        }
+
+        async function handleUpdateSuperSecurity(e) {
+            e.preventDefault();
+            if (state.role !== 'super') return;
+            const newSuperPin = document.getElementById('super-pin-edit').value.trim();
+            const newRecovery = document.getElementById('recovery-word-edit').value.trim();
+            if (!newSuperPin || !newRecovery) return;
+
+            state.authSettings.superPin = newSuperPin;
+            state.authSettings.recoveryWord = newRecovery;
+            await saveAuthSettingsToFirestore();
+            showToast('Super Admin PIN & Recovery updated!');
+        }
+
+        async function saveAuthSettingsToFirestore() {
+            if (!currentUser) return;
+            try {
+                const authDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'authConfig');
+                await setDoc(authDocRef, state.authSettings);
+            } catch (e) {
+                console.error("Failed to save auth settings:", e);
+            }
+        }
 
         function updateSyncBadge(status) {
             const badge = document.getElementById('cloud-sync-badge');
@@ -823,6 +1155,16 @@
                 }, (error) => {
                     console.error("Trips snapshot error:", error);
                     updateSyncBadge('error');
+                });
+
+                const authDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'authConfig');
+                onSnapshot(authDocRef, (docSnap) => {
+                    if (docSnap.exists()) {
+                        state.authSettings = { ...state.authSettings, ...docSnap.data() };
+                        if (state.role === 'super') renderAdminPinsList();
+                    } else {
+                        saveAuthSettingsToFirestore();
+                    }
                 });
             } catch (err) {
                 console.error("Firebase Init Error:", err);
@@ -1013,6 +1355,7 @@
 
             const searchVal = (document.getElementById('expense-search')?.value || '').toLowerCase();
             const catVal = document.getElementById('expense-filter-cat')?.value || 'ALL';
+            const canEdit = isAdminRole();
 
             const filtered = (trip.expenses || []).filter(exp => {
                 const matchesSearch = exp.title.toLowerCase().includes(searchVal) || (exp.note || '').toLowerCase().includes(searchVal);
@@ -1046,9 +1389,11 @@
                         </div>
                         <div class="flex items-center gap-3 shrink-0">
                             <span class="font-display font-bold text-sm sm:text-base text-white">${formatLKR(exp.amount)}</span>
-                            <button onclick="deleteExpense('${exp.id}')" class="p-2 rounded-xl text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition-colors">
-                                <i data-lucide="trash-2" class="w-4 h-4"></i>
-                            </button>
+                            ${canEdit ? `
+                                <button onclick="deleteExpense('${exp.id}')" class="p-2 rounded-xl text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition-colors">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            ` : ''}
                         </div>
                     </div>
                 `;
@@ -1060,9 +1405,10 @@
             const rosterContainer = document.getElementById('trip-roster-list');
             const colContainer = document.getElementById('collections-list');
             if (!rosterContainer || !colContainer) return;
+            const canEdit = isAdminRole();
 
             if (metrics.memberStats.length === 0) {
-                rosterContainer.innerHTML = `<p class="text-sm text-slate-400 col-span-full text-center py-6">No members added to this trip yet. Click "Select Trip Members".</p>`;
+                rosterContainer.innerHTML = `<p class="text-sm text-slate-400 col-span-full text-center py-6">No members added to this trip yet.</p>`;
             } else {
                 rosterContainer.innerHTML = metrics.memberStats.map(ms => {
                     const balColor = ms.balance >= 0 ? 'text-emerald-400' : 'text-rose-400';
@@ -1080,14 +1426,16 @@
                                         </span>
                                     </div>
                                 </div>
-                                <div class="flex items-center gap-1">
-                                    <button onclick="toggleRosterAbsent('${ms.memberId}')" class="px-2 py-1 rounded-lg text-[10px] font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300">
-                                        ${ms.absent ? 'Mark Present' : 'Absent'}
-                                    </button>
-                                    <button onclick="removeMemberFromTrip('${ms.memberId}')" class="p-1.5 rounded-lg text-slate-500 hover:text-rose-400">
-                                        <i data-lucide="x" class="w-3.5 h-3.5"></i>
-                                    </button>
-                                </div>
+                                ${canEdit ? `
+                                    <div class="flex items-center gap-1">
+                                        <button onclick="toggleRosterAbsent('${ms.memberId}')" class="px-2 py-1 rounded-lg text-[10px] font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300">
+                                            ${ms.absent ? 'Mark Present' : 'Absent'}
+                                        </button>
+                                        <button onclick="removeMemberFromTrip('${ms.memberId}')" class="p-1.5 rounded-lg text-slate-500 hover:text-rose-400">
+                                            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                                        </button>
+                                    </div>
+                                ` : ''}
                             </div>
                             <div class="grid grid-cols-3 gap-2 pt-2 border-t border-slate-800/80 text-xs">
                                 <div>
@@ -1103,9 +1451,11 @@
                                     <span class="font-bold ${balColor}">${ms.balance >= 0 ? '+' : ''}${formatLKR(ms.balance)}</span>
                                 </div>
                             </div>
-                            <button onclick="openRecordCollectionModal('${ms.memberId}')" class="w-full py-2 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-500/25 text-xs font-semibold transition-all">
-                                + Collect Money
-                            </button>
+                            ${canEdit ? `
+                                <button onclick="openRecordCollectionModal('${ms.memberId}')" class="w-full py-2 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-500/25 text-xs font-semibold transition-all">
+                                    + Collect Money
+                                </button>
+                            ` : ''}
                         </div>
                     `;
                 }).join('');
@@ -1128,12 +1478,14 @@
                             </div>
                             <div class="flex items-center gap-2">
                                 <span class="font-display font-bold text-emerald-400 text-sm">${formatLKR(c.amount)}</span>
-                                <button onclick="openEditCollectionModal('${c.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">
-                                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
-                                </button>
-                                <button onclick="deleteCollection('${c.id}')" class="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10">
-                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                                </button>
+                                ${canEdit ? `
+                                    <button onclick="openEditCollectionModal('${c.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">
+                                        <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                                    </button>
+                                    <button onclick="deleteCollection('${c.id}')" class="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10">
+                                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                    </button>
+                                ` : ''}
                             </div>
                         </div>
                     `;
@@ -1187,6 +1539,7 @@
             const container = document.getElementById('directory-grid');
             if (!container) return;
             const search = (document.getElementById('directory-search')?.value || '').toLowerCase();
+            const canEdit = isAdminRole();
             const filtered = state.directory.filter(m =>
                 m.name.toLowerCase().includes(search) || (m.nickname || '').toLowerCase().includes(search)
             );
@@ -1202,14 +1555,16 @@
                             <p class="text-xs text-slate-400 truncate">${m.nickname || 'Crew Member'} ${m.phone ? '• ' + m.phone : ''}</p>
                         </div>
                     </div>
-                    <div class="flex items-center gap-1 shrink-0">
-                        <button onclick="openDirectoryMemberModal('${m.id}')" class="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">
-                            <i data-lucide="pencil" class="w-4 h-4"></i>
-                        </button>
-                        <button onclick="deleteDirectoryMember('${m.id}')" class="p-2 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10">
-                            <i data-lucide="trash-2" class="w-4 h-4"></i>
-                        </button>
-                    </div>
+                    ${canEdit ? `
+                        <div class="flex items-center gap-1 shrink-0">
+                            <button onclick="openDirectoryMemberModal('${m.id}')" class="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">
+                                <i data-lucide="pencil" class="w-4 h-4"></i>
+                            </button>
+                            <button onclick="deleteDirectoryMember('${m.id}')" class="p-2 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    ` : ''}
                 </div>
             `).join('');
             if (window.lucide) lucide.createIcons();
@@ -1255,6 +1610,7 @@
         }
 
         function openSelectRosterModal() {
+            if (!isAdminRole()) return;
             const trip = getActiveTrip();
             const activeIds = new Set((trip.roster || []).map(r => r.memberId));
             const listEl = document.getElementById('roster-checklist');
@@ -1273,6 +1629,7 @@
         }
 
         function openRecordCollectionModal(preselectedMemberId = '') {
+            if (!isAdminRole()) return;
             const trip = getActiveTrip();
             document.getElementById('edit-collection-id').value = '';
             document.getElementById('collection-modal-title').textContent = 'Record Money Collection';
@@ -1289,6 +1646,7 @@
         }
 
         function openEditCollectionModal(colId) {
+            if (!isAdminRole()) return;
             const trip = getActiveTrip();
             const col = (trip.collections || []).find(c => c.id === colId);
             if (!col) return;
@@ -1303,6 +1661,7 @@
         }
 
         function openDirectoryMemberModal(memberId = '') {
+            if (!isAdminRole()) return;
             document.getElementById('edit-dir-member-id').value = memberId;
             if (memberId) {
                 const m = getMemberById(memberId);
@@ -1376,6 +1735,7 @@
         }
 
         function confirmDeleteTrip() {
+            if (!isAdminRole()) return;
             const trip = getActiveTrip();
             if (!trip) return;
             if (state.trips.length <= 1) {
@@ -1402,6 +1762,7 @@
 
         function handleAddExpense(e) {
             e.preventDefault();
+            if (!isAdminRole()) return;
             const trip = getActiveTrip();
             const title = document.getElementById('exp-title').value.trim();
             const amount = parseFloat(document.getElementById('exp-amount').value) || 0;
@@ -1429,6 +1790,7 @@
         }
 
         function deleteExpense(expId) {
+            if (!isAdminRole()) return;
             const trip = getActiveTrip();
             trip.expenses = trip.expenses.filter(e => e.id !== expId);
             saveTripToFirestore(trip);
@@ -1438,6 +1800,7 @@
 
         function handleQuickAddMemberToRoster(e) {
             e.preventDefault();
+            if (!isAdminRole()) return;
             const input = document.getElementById('quick-member-name');
             const name = input.value.trim();
             if (!name) return;
@@ -1464,6 +1827,7 @@
         }
 
         function saveTripRosterSelection() {
+            if (!isAdminRole()) return;
             const trip = getActiveTrip();
             const checkboxes = document.querySelectorAll('.roster-checkbox:checked');
             const selectedIds = Array.from(checkboxes).map(cb => cb.value);
@@ -1478,6 +1842,7 @@
         }
 
         function toggleRosterAbsent(memberId) {
+            if (!isAdminRole()) return;
             const trip = getActiveTrip();
             const item = (trip.roster || []).find(r => r.memberId === memberId);
             if (!item) return;
@@ -1489,6 +1854,7 @@
         }
 
         function removeMemberFromTrip(memberId) {
+            if (!isAdminRole()) return;
             const trip = getActiveTrip();
             trip.roster = (trip.roster || []).filter(r => r.memberId !== memberId);
             saveTripToFirestore(trip);
@@ -1498,6 +1864,7 @@
 
         function handleSaveCollection(e) {
             e.preventDefault();
+            if (!isAdminRole()) return;
             const trip = getActiveTrip();
             const editId = document.getElementById('edit-collection-id').value;
             const memberId = document.getElementById('col-member-id').value;
@@ -1537,6 +1904,7 @@
         }
 
         function deleteCollection(colId) {
+            if (!isAdminRole()) return;
             const trip = getActiveTrip();
             trip.collections = (trip.collections || []).filter(c => c.id !== colId);
             saveTripToFirestore(trip);
@@ -1546,6 +1914,7 @@
 
         function handleSaveDirectoryMember(e) {
             e.preventDefault();
+            if (!isAdminRole()) return;
             const editId = document.getElementById('edit-dir-member-id').value;
             const name = document.getElementById('dir-name').value.trim();
             const nickname = document.getElementById('dir-nickname').value.trim();
@@ -1579,6 +1948,7 @@
         }
 
         function deleteDirectoryMember(memberId) {
+            if (!isAdminRole()) return;
             state.directory = state.directory.filter(m => m.id !== memberId);
             deleteDirectoryMemberFromFirestore(memberId);
             renderAll();
@@ -1587,6 +1957,7 @@
 
         function handleCreateTrip(e) {
             e.preventDefault();
+            if (!isAdminRole()) return;
             const title = document.getElementById('trip-title').value.trim();
             const date = document.getElementById('trip-date').value.trim();
 
@@ -1613,6 +1984,7 @@
         }
 
         function confirmResetData() {
+            if (!isAdminRole()) return;
             document.getElementById('confirm-modal-title').textContent = 'Restore Default Spreadsheet Data?';
             document.getElementById('confirm-modal-desc').textContent = 'This will upload the original trips and members into your Firebase Cloud Database.';
             const yesBtn = document.getElementById('confirm-yes-btn');
@@ -1625,6 +1997,16 @@
             };
             openModal('confirm-modal');
         }
+
+        window.loginAsUser = loginAsUser;
+        window.handleAdminLogin = handleAdminLogin;
+        window.logoutSession = logoutSession;
+        window.toggleRecoveryBox = toggleRecoveryBox;
+        window.handleRecoverSuperPin = handleRecoverSuperPin;
+        window.openPinManagerModal = openPinManagerModal;
+        window.handleCreateAdminPin = handleCreateAdminPin;
+        window.deleteAdminPin = deleteAdminPin;
+        window.handleUpdateSuperSecurity = handleUpdateSuperSecurity;
 
         window.selectTrip = selectTrip;
         window.confirmDeleteTrip = confirmDeleteTrip;
@@ -1652,7 +2034,7 @@
         window.renderDirectory = renderDirectory;
 
         window.onload = function() {
-            renderAll();
+            applyRoleUI();
             initFirebaseSync();
         };
     </script>
