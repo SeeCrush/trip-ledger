@@ -286,10 +286,16 @@
                         </div>
                     </div>
 
-                    <button onclick="confirmDeleteTrip()" title="Delete Current Trip" class="admin-only hidden px-3.5 py-2.5 rounded-2xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 text-xs font-semibold flex items-center gap-1.5 shrink-0 transition-all">
-                        <i data-lucide="trash-2" class="w-4 h-4"></i>
-                        <span class="hidden sm:inline">Delete Trip</span>
-                    </button>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <button onclick="openEditTripModal()" title="Edit Current Trip" class="admin-only hidden px-3.5 py-2.5 rounded-2xl bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/30 text-indigo-300 text-xs font-semibold flex items-center gap-1.5 transition-all">
+                            <i data-lucide="pencil" class="w-4 h-4"></i>
+                            <span class="hidden sm:inline">Edit Trip</span>
+                        </button>
+                        <button onclick="confirmDeleteTrip()" title="Delete Current Trip" class="admin-only hidden px-3.5 py-2.5 rounded-2xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 text-xs font-semibold flex items-center gap-1.5 transition-all">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            <span class="hidden sm:inline">Delete Trip</span>
+                        </button>
+                    </div>
                 </div>
             </div>
         </header>
@@ -658,23 +664,130 @@
     </div>
 
     <!-- 5. New Trip Modal -->
-    <div id="new-trip-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
-        <div class="glass-card w-full max-w-md rounded-3xl border border-slate-800 p-6 space-y-4 animate-fade-up">
+    <div id="new-trip-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4 overflow-y-auto">
+        <div class="glass-card w-full max-w-md rounded-3xl border border-slate-800 p-6 space-y-4 animate-fade-up my-auto">
             <div class="flex items-center justify-between">
                 <h3 class="font-display text-lg font-bold text-white">Create New Trip / Event</h3>
                 <button onclick="closeModal('new-trip-modal')" class="p-1.5 rounded-lg text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
-            <form onsubmit="handleCreateTrip(event)" class="space-y-3.5">
+            <form onsubmit="handleCreateTrip(event)" class="space-y-4">
                 <div>
                     <label class="block text-xs font-medium text-slate-400 mb-1">Trip / Party Title</label>
-                    <input type="text" id="trip-title" required placeholder="e.g., Ella Weekend Trip" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white">
+                    <input type="text" id="trip-title" required placeholder="e.g., Ella Weekend Trip" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500">
                 </div>
+
+                <!-- Check-In -> Check-Out Summary Bar -->
                 <div>
-                    <label class="block text-xs font-medium text-slate-400 mb-1">Date</label>
-                    <input type="text" id="trip-date" placeholder="e.g., 2026-12-25" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white">
+                    <label class="block text-xs font-medium text-slate-400 mb-1.5">Trip Dates (Click Start & End Day on Calendar)</label>
+                    <div class="p-3 rounded-2xl bg-slate-900/95 border border-indigo-500/35 flex items-center justify-between gap-2">
+                        <div class="flex flex-wrap items-center gap-1.5 text-xs sm:text-sm font-bold text-indigo-300">
+                            <span id="range-start-display" class="px-2 py-0.5 rounded-lg bg-indigo-500/20 text-white">2026-12-25</span>
+                            <i data-lucide="arrow-right" class="w-3.5 h-3.5 text-indigo-400 shrink-0"></i>
+                            <span id="range-end-display" class="px-2 py-0.5 rounded-lg bg-indigo-500/20 text-white">2026-12-26</span>
+                        </div>
+                        <span id="range-nights-badge" class="text-[10px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/25 shrink-0">
+                            1 Day
+                        </span>
+                    </div>
                 </div>
-                <button type="submit" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm">
+
+                <!-- Interactive Calendar Range Widget -->
+                <div class="p-3.5 rounded-2xl bg-slate-950/90 border border-slate-800 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <button type="button" onclick="shiftCalendarMonth(-1)" class="p-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 transition-colors">
+                            <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                        </button>
+                        <div id="cal-month-label" class="font-display text-sm font-bold text-white">December 2026</div>
+                        <button type="button" onclick="shiftCalendarMonth(1)" class="p-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 transition-colors">
+                            <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-7 text-center text-[10px] font-semibold text-slate-500 pb-1 border-b border-slate-800/80">
+                        <div>Mo</div>
+                        <div>Tu</div>
+                        <div>We</div>
+                        <div>Th</div>
+                        <div>Fr</div>
+                        <div>Sa</div>
+                        <div>Su</div>
+                    </div>
+
+                    <div id="cal-days-grid" class="grid grid-cols-7 gap-1 text-center">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+
+                <input type="hidden" id="trip-start-date">
+                <input type="hidden" id="trip-end-date">
+
+                <button type="submit" class="w-full py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white font-semibold text-sm shadow-lg shadow-indigo-500/25 transition-all">
                     Create Trip
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- 5b. Edit Trip Modal -->
+    <div id="edit-trip-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4 overflow-y-auto">
+        <div class="glass-card w-full max-w-md rounded-3xl border border-slate-800 p-6 space-y-4 animate-fade-up my-auto">
+            <div class="flex items-center justify-between">
+                <h3 class="font-display text-lg font-bold text-white">Edit Trip / Event</h3>
+                <button onclick="closeModal('edit-trip-modal')" class="p-1.5 rounded-lg text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form onsubmit="handleUpdateTrip(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1">Trip / Party Title</label>
+                    <input type="text" id="edit-trip-title" required placeholder="e.g., Ella Weekend Trip" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500">
+                </div>
+
+                <!-- Check-In -> Check-Out Summary Bar -->
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1.5">Trip Dates (Click Start & End Day on Calendar)</label>
+                    <div class="p-3 rounded-2xl bg-slate-900/95 border border-indigo-500/35 flex items-center justify-between gap-2">
+                        <div class="flex flex-wrap items-center gap-1.5 text-xs sm:text-sm font-bold text-indigo-300">
+                            <span id="edit-range-start-display" class="px-2 py-0.5 rounded-lg bg-indigo-500/20 text-white">2026-12-25</span>
+                            <i data-lucide="arrow-right" class="w-3.5 h-3.5 text-indigo-400 shrink-0"></i>
+                            <span id="edit-range-end-display" class="px-2 py-0.5 rounded-lg bg-indigo-500/20 text-white">2026-12-26</span>
+                        </div>
+                        <span id="edit-range-nights-badge" class="text-[10px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/25 shrink-0">
+                            1 Day
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Interactive Calendar Range Widget -->
+                <div class="p-3.5 rounded-2xl bg-slate-950/90 border border-slate-800 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <button type="button" onclick="shiftCalendarMonth(-1)" class="p-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 transition-colors">
+                            <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                        </button>
+                        <div id="edit-cal-month-label" class="font-display text-sm font-bold text-white">December 2026</div>
+                        <button type="button" onclick="shiftCalendarMonth(1)" class="p-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 transition-colors">
+                            <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-7 text-center text-[10px] font-semibold text-slate-500 pb-1 border-b border-slate-800/80">
+                        <div>Mo</div>
+                        <div>Tu</div>
+                        <div>We</div>
+                        <div>Th</div>
+                        <div>Fr</div>
+                        <div>Sa</div>
+                        <div>Su</div>
+                    </div>
+
+                    <div id="edit-cal-days-grid" class="grid grid-cols-7 gap-1 text-center">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+
+                <input type="hidden" id="edit-trip-start-date">
+                <input type="hidden" id="edit-trip-end-date">
+
+                <button type="submit" class="w-full py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white font-semibold text-sm shadow-lg shadow-indigo-500/25 transition-all">
+                    Save Changes
                 </button>
             </form>
         </div>
@@ -1782,6 +1895,13 @@
         function openModal(modalId) {
             const modal = document.getElementById(modalId);
             if (!modal) return;
+            if (modalId === 'new-trip-modal') {
+                activeCalendarTarget = 'create';
+                initRangeCalendar();
+            } else if (modalId === 'edit-trip-modal') {
+                activeCalendarTarget = 'edit';
+                initEditTripCalendar();
+            }
             modal.classList.remove('hidden');
             modal.classList.add('flex');
             if (window.lucide) lucide.createIcons();
@@ -1792,6 +1912,269 @@
             if (!modal) return;
             modal.classList.add('hidden');
             modal.classList.remove('flex');
+            if (modalId === 'new-trip-modal' || modalId === 'edit-trip-modal') {
+                activeCalendarTarget = 'create';
+            }
+        }
+
+        let calViewYear = 2026;
+        let calViewMonth = 11; // 0-indexed: 11 = December
+        let rangeStartStr = '';
+        let rangeEndStr = '';
+        let pickingEndDate = false;
+        let activeCalendarTarget = 'create'; // 'create' | 'edit'
+
+        function toDateStr(year, monthIndex, day) {
+            const m = String(monthIndex + 1).padStart(2, '0');
+            const d = String(day).padStart(2, '0');
+            return `${year}-${m}-${d}`;
+        }
+
+        function parseDateStr(dateStr) {
+            const [y, m, d] = (dateStr || '').split('-').map(Number);
+            if (!y || !m || !d) return null;
+            return new Date(y, m - 1, d);
+        }
+
+        function parseExistingTripRange(trip) {
+            const now = new Date();
+            const fallbackStart = toDateStr(now.getFullYear(), now.getMonth(), now.getDate());
+            const nextDay = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+            const fallbackEnd = toDateStr(nextDay.getFullYear(), nextDay.getMonth(), nextDay.getDate());
+
+            if (trip.startDate) {
+                return {
+                    start: trip.startDate,
+                    end: trip.endDate || trip.startDate
+                };
+            }
+
+            const raw = (trip.date || '').trim();
+            if (raw.includes(' to ')) {
+                const [s, e] = raw.split(' to ').map(x => x.trim());
+                if (parseDateStr(s) && parseDateStr(e)) return { start: s, end: e };
+            }
+            if (parseDateStr(raw)) {
+                return { start: raw, end: raw };
+            }
+            return { start: fallbackStart, end: fallbackEnd };
+        }
+
+        function initRangeCalendar() {
+            const now = new Date();
+            const defaultStart = toDateStr(now.getFullYear(), now.getMonth(), now.getDate());
+            const nextDay = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+            const defaultEnd = toDateStr(nextDay.getFullYear(), nextDay.getMonth(), nextDay.getDate());
+
+            rangeStartStr = defaultStart;
+            rangeEndStr = defaultEnd;
+            pickingEndDate = false;
+            calViewYear = now.getFullYear();
+            calViewMonth = now.getMonth();
+
+            syncRangeInputsAndSummary();
+            renderRangeCalendar();
+        }
+
+        function initEditTripCalendar() {
+            const trip = getActiveTrip();
+            if (!trip) return;
+            const titleInput = document.getElementById('edit-trip-title');
+            if (titleInput) titleInput.value = trip.title || '';
+
+            const parsed = parseExistingTripRange(trip);
+            rangeStartStr = parsed.start;
+            rangeEndStr = parsed.end;
+            pickingEndDate = false;
+
+            const startObj = parseDateStr(rangeStartStr) || new Date();
+            calViewYear = startObj.getFullYear();
+            calViewMonth = startObj.getMonth();
+
+            syncRangeInputsAndSummary();
+            renderRangeCalendar();
+        }
+
+        function openEditTripModal() {
+            if (!isAdminRole()) return;
+            openModal('edit-trip-modal');
+        }
+
+        function shiftCalendarMonth(delta) {
+            calViewMonth += delta;
+            if (calViewMonth < 0) {
+                calViewMonth = 11;
+                calViewYear -= 1;
+            } else if (calViewMonth > 11) {
+                calViewMonth = 0;
+                calViewYear += 1;
+            }
+            renderRangeCalendar();
+        }
+
+        function selectCalendarDate(dateStr) {
+            if (!pickingEndDate) {
+                rangeStartStr = dateStr;
+                rangeEndStr = dateStr;
+                pickingEndDate = true;
+            } else {
+                if (dateStr < rangeStartStr) {
+                    rangeEndStr = rangeStartStr;
+                    rangeStartStr = dateStr;
+                } else {
+                    rangeEndStr = dateStr;
+                }
+                pickingEndDate = false;
+            }
+            syncRangeInputsAndSummary();
+            renderRangeCalendar();
+        }
+
+        function syncRangeInputsAndSummary() {
+            const isEdit = activeCalendarTarget === 'edit';
+            const startHidden = document.getElementById(isEdit ? 'edit-trip-start-date' : 'trip-start-date');
+            const endHidden = document.getElementById(isEdit ? 'edit-trip-end-date' : 'trip-end-date');
+            const startDisp = document.getElementById(isEdit ? 'edit-range-start-display' : 'range-start-display');
+            const endDisp = document.getElementById(isEdit ? 'edit-range-end-display' : 'range-end-display');
+            const badgeEl = document.getElementById(isEdit ? 'edit-range-nights-badge' : 'range-nights-badge');
+
+            if (startHidden) startHidden.value = rangeStartStr;
+            if (endHidden) endHidden.value = rangeEndStr;
+            if (startDisp) startDisp.textContent = rangeStartStr;
+            if (endDisp) endDisp.textContent = rangeEndStr;
+
+            if (badgeEl) {
+                const d1 = parseDateStr(rangeStartStr);
+                const d2 = parseDateStr(rangeEndStr);
+                if (d1 && d2) {
+                    const diffDays = Math.round((d2 - d1) / (1000 * 60 * 60 * 24)) + 1;
+                    badgeEl.textContent = diffDays <= 1 ? '1 Day' : `${diffDays} Days`;
+                }
+            }
+        }
+
+        function renderRangeCalendar() {
+            const isEdit = activeCalendarTarget === 'edit';
+            const labelEl = document.getElementById(isEdit ? 'edit-cal-month-label' : 'cal-month-label');
+            const gridEl = document.getElementById(isEdit ? 'edit-cal-days-grid' : 'cal-days-grid');
+            if (!labelEl || !gridEl) return;
+
+            const monthNames = [
+                'January', 'February', 'March', 'April', 'May', 'June',
+                'July', 'August', 'September', 'October', 'November', 'December'
+            ];
+            labelEl.textContent = `${monthNames[calViewMonth]} ${calViewYear}`;
+
+            const firstDayOfMonth = new Date(calViewYear, calViewMonth, 1);
+            // Convert JS Sunday=0 to Monday=0
+            const startOffset = (firstDayOfMonth.getDay() + 6) % 7;
+            const daysInMonth = new Date(calViewYear, calViewMonth + 1, 0).getDate();
+            const prevMonthDays = new Date(calViewYear, calViewMonth, 0).getDate();
+
+            const cells = [];
+
+            // Leading days from previous month
+            for (let i = startOffset - 1; i >= 0; i--) {
+                const dayNum = prevMonthDays - i;
+                cells.push(`
+                    <div class="py-2 rounded-lg text-xs text-slate-600 select-none">${dayNum}</div>
+                `);
+            }
+
+            // Current month days
+            for (let day = 1; day <= daysInMonth; day++) {
+                const dateStr = toDateStr(calViewYear, calViewMonth, day);
+                const isStart = dateStr === rangeStartStr;
+                const isEnd = dateStr === rangeEndStr;
+                const isInRange = rangeStartStr && rangeEndStr && dateStr > rangeStartStr && dateStr < rangeEndStr;
+
+                let cellClass = 'text-slate-200 hover:bg-slate-800 border border-transparent';
+                if (isStart || isEnd) {
+                    cellClass = 'bg-indigo-600 text-white font-bold shadow-md shadow-indigo-500/30 border border-indigo-400';
+                } else if (isInRange) {
+                    cellClass = 'bg-indigo-500/20 text-indigo-200 font-semibold border border-indigo-500/25';
+                }
+
+                cells.push(`
+                    <button type="button" onclick="selectCalendarDate('${dateStr}')" class="py-2 rounded-lg text-xs transition-all ${cellClass}">
+                        ${day}
+                    </button>
+                `);
+            }
+
+            // Trailing days to keep grid neat
+            const totalCells = startOffset + daysInMonth;
+            const trailingCount = (7 - (totalCells % 7)) % 7;
+            for (let t = 1; t <= trailingCount; t++) {
+                cells.push(`
+                    <div class="py-2 rounded-lg text-xs text-slate-600 select-none">${t}</div>
+                `);
+            }
+
+            gridEl.innerHTML = cells.join('');
+        }
+
+        function formatTripDateRange(startDate, endDate) {
+            if (!startDate && !endDate) return new Date().toISOString().split('T')[0];
+            if (!endDate || startDate === endDate) return startDate;
+            return `${startDate} to ${endDate}`;
+        }
+
+        function handleCreateTrip(e) {
+            e.preventDefault();
+            if (!isAdminRole()) return;
+            const title = document.getElementById('trip-title').value.trim();
+            const startDate = document.getElementById('trip-start-date').value.trim() || rangeStartStr;
+            const endDate = document.getElementById('trip-end-date').value.trim() || rangeEndStr || startDate;
+
+            if (!title) return;
+
+            const formattedDate = formatTripDateRange(startDate, endDate);
+
+            const newTrip = {
+                id: 'trip_' + Date.now(),
+                title,
+                startDate,
+                endDate,
+                date: formattedDate,
+                order: 0,
+                roster: [],
+                collections: [],
+                expenses: []
+            };
+
+            state.trips.unshift(newTrip);
+            state.activeTripId = newTrip.id;
+            saveTripToFirestore(newTrip);
+            renderAll();
+            closeModal('new-trip-modal');
+            e.target.reset();
+            switchTab('trip-crew');
+            showToast(`Created "${title}" (${formattedDate})! Now select trip members.`);
+        }
+
+        function handleUpdateTrip(e) {
+            e.preventDefault();
+            if (!isAdminRole()) return;
+            const trip = getActiveTrip();
+            if (!trip) return;
+
+            const newTitle = document.getElementById('edit-trip-title').value.trim();
+            const startDate = document.getElementById('edit-trip-start-date').value.trim() || rangeStartStr;
+            const endDate = document.getElementById('edit-trip-end-date').value.trim() || rangeEndStr || startDate;
+
+            if (!newTitle) return;
+
+            const formattedDate = formatTripDateRange(startDate, endDate);
+            trip.title = newTitle;
+            trip.startDate = startDate;
+            trip.endDate = endDate;
+            trip.date = formattedDate;
+
+            saveTripToFirestore(trip);
+            renderAll();
+            closeModal('edit-trip-modal');
+            showToast(`Updated "${newTitle}" (${formattedDate})`);
         }
 
         function openSelectRosterModal() {
@@ -2141,34 +2524,6 @@
             showToast('Removed from Master Directory');
         }
 
-        function handleCreateTrip(e) {
-            e.preventDefault();
-            if (!isAdminRole()) return;
-            const title = document.getElementById('trip-title').value.trim();
-            const date = document.getElementById('trip-date').value.trim();
-
-            if (!title) return;
-
-            const newTrip = {
-                id: 'trip_' + Date.now(),
-                title,
-                date: date || new Date().toISOString().split('T')[0],
-                order: 0,
-                roster: [],
-                collections: [],
-                expenses: []
-            };
-
-            state.trips.unshift(newTrip);
-            state.activeTripId = newTrip.id;
-            saveTripToFirestore(newTrip);
-            renderAll();
-            closeModal('new-trip-modal');
-            e.target.reset();
-            switchTab('trip-crew');
-            showToast(`Created "${title}"! Now select trip members.`);
-        }
-
         function confirmResetData() {
             if (!isAdminRole()) return;
             document.getElementById('confirm-modal-title').textContent = 'Restore Default Spreadsheet Data?';
@@ -2197,6 +2552,9 @@
         window.selectTrip = selectTrip;
         window.toggleTripDropdown = toggleTripDropdown;
         window.closeTripDropdown = closeTripDropdown;
+        window.openEditTripModal = openEditTripModal;
+        window.shiftCalendarMonth = shiftCalendarMonth;
+        window.selectCalendarDate = selectCalendarDate;
         window.confirmDeleteTrip = confirmDeleteTrip;
         window.switchTab = switchTab;
         window.openModal = openModal;
@@ -2216,6 +2574,7 @@
         window.handleSaveDirectoryMember = handleSaveDirectoryMember;
         window.deleteDirectoryMember = deleteDirectoryMember;
         window.handleCreateTrip = handleCreateTrip;
+        window.handleUpdateTrip = handleUpdateTrip;
         window.confirmResetData = confirmResetData;
         window.copyWhatsAppSummary = copyWhatsAppSummary;
         window.renderExpenses = renderExpenses;
