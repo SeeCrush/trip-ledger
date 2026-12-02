@@ -49,6 +49,13 @@
         .animate-fade-up {
             animation: fadeUp 0.35s ease-out forwards;
         }
+        @keyframes dropdownPop {
+            from { opacity: 0; transform: translateY(-6px) scale(0.98); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .animate-dropdown-pop {
+            animation: dropdownPop 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
     </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-indigo-500 selection:text-white pb-24">
@@ -257,15 +264,29 @@
 
             <!-- Clean Trip Dropdown Selector -->
             <div class="max-w-6xl mx-auto px-4 sm:px-6 pb-3.5">
-                <div class="flex items-center gap-2.5">
-                    <div class="relative flex-1 sm:max-w-md">
-                        <i data-lucide="map-pin" class="w-4 h-4 text-indigo-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-                        <select id="trip-dropdown" onchange="selectTrip(this.value)" class="w-full appearance-none pl-10 pr-10 py-2.5 rounded-xl bg-slate-900/95 hover:bg-slate-900 border border-indigo-500/40 text-xs sm:text-sm font-semibold text-white shadow-lg shadow-indigo-500/10 focus:outline-none focus:border-indigo-400 cursor-pointer transition-all">
+                <div class="flex flex-wrap items-center justify-between gap-2.5">
+                    <!-- Custom Animated Trip Dropdown -->
+                    <div id="custom-trip-dropdown-wrap" class="relative flex-1 sm:max-w-md">
+                        <button type="button" id="trip-dropdown-btn" onclick="toggleTripDropdown(event)" class="w-full pl-3.5 pr-3.5 py-2.5 rounded-2xl bg-gradient-to-r from-slate-900/95 via-slate-900/90 to-indigo-950/50 hover:border-indigo-400/70 border border-indigo-500/35 text-xs sm:text-sm font-semibold text-white shadow-lg shadow-indigo-950/40 flex items-center justify-between gap-2.5 transition-all duration-200 group">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                <span class="w-7 h-7 rounded-xl bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                                    <i data-lucide="compass" class="w-4 h-4"></i>
+                                </span>
+                                <span id="trip-dropdown-selected-label" class="truncate text-white font-semibold">Loading Trip...</span>
+                            </div>
+                            <div class="flex items-center gap-2 shrink-0">
+                                <span id="trip-dropdown-count" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/15 text-indigo-300 border border-indigo-500/25">0</span>
+                                <i id="trip-dropdown-chevron" data-lucide="chevron-down" class="w-4 h-4 text-slate-400 group-hover:text-indigo-300 transition-transform duration-200"></i>
+                            </div>
+                        </button>
+
+                        <!-- Dropdown Menu -->
+                        <div id="trip-dropdown-menu" class="hidden absolute left-0 right-0 mt-2 rounded-2xl bg-slate-950/95 backdrop-blur-2xl border border-slate-800/90 shadow-2xl shadow-black/70 p-1.5 z-40 max-h-72 overflow-y-auto animate-dropdown-pop">
                             <!-- Populated by JS -->
-                        </select>
-                        <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                        </div>
                     </div>
-                    <button onclick="confirmDeleteTrip()" title="Delete Current Trip" class="admin-only hidden px-3 py-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 text-xs font-semibold flex items-center gap-1.5 shrink-0 transition-colors">
+
+                    <button onclick="confirmDeleteTrip()" title="Delete Current Trip" class="admin-only hidden px-3.5 py-2.5 rounded-2xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 text-xs font-semibold flex items-center gap-1.5 shrink-0 transition-all">
                         <i data-lucide="trash-2" class="w-4 h-4"></i>
                         <span class="hidden sm:inline">Delete Trip</span>
                     </button>
@@ -928,10 +949,10 @@
         let state = {
             directory: JSON.parse(JSON.stringify(INITIAL_DIRECTORY)),
             trips: JSON.parse(JSON.stringify(INITIAL_TRIPS)),
-            activeTripId: 'ambewela-2026',
+            activeTripId: localStorage.getItem('campus_ledger_active_trip') || 'ambewela-2026',
             activeTab: 'expenses',
-            role: null, // 'super' | 'admin' | 'user'
-            adminName: '',
+            role: localStorage.getItem('campus_ledger_role') || null, // 'super' | 'admin' | 'user'
+            adminName: localStorage.getItem('campus_ledger_admin_name') || '',
             authSettings: {
                 superPin: '6565',
                 recoveryWord: 'LPE',
@@ -939,54 +960,19 @@
             }
         };
 
-        function isAdminRole() {
-            return state.role === 'super' || state.role === 'admin';
-        }
-
-        function applyRoleUI() {
-            const loginScreen = document.getElementById('login-screen');
-            const appShell = document.getElementById('app-shell');
-            const roleBadge = document.getElementById('role-badge');
-
-            if (!state.role) {
-                loginScreen.classList.remove('hidden');
-                loginScreen.classList.add('flex');
-                appShell.classList.add('hidden');
-                if (window.lucide) lucide.createIcons();
-                return;
+        function persistSession() {
+            if (state.role) {
+                localStorage.setItem('campus_ledger_role', state.role);
+                localStorage.setItem('campus_ledger_admin_name', state.adminName || '');
+            } else {
+                localStorage.removeItem('campus_ledger_role');
+                localStorage.removeItem('campus_ledger_admin_name');
             }
-
-            loginScreen.classList.add('hidden');
-            loginScreen.classList.remove('flex');
-            appShell.classList.remove('hidden');
-
-            document.querySelectorAll('.admin-only').forEach(el => {
-                el.classList.toggle('hidden', !isAdminRole());
-            });
-
-            document.querySelectorAll('.super-admin-only').forEach(el => {
-                el.classList.toggle('hidden', state.role !== 'super');
-            });
-
-            if (roleBadge) {
-                if (state.role === 'super') {
-                    roleBadge.className = 'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30';
-                    roleBadge.textContent = 'Super Admin';
-                } else if (state.role === 'admin') {
-                    roleBadge.className = 'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30';
-                    roleBadge.textContent = `Organizer (${state.adminName})`;
-                } else {
-                    roleBadge.className = 'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/25';
-                    roleBadge.textContent = 'Crew Member (View Only)';
-                }
-            }
-
-            renderAll();
         }
-
         function loginAsUser() {
             state.role = 'user';
             state.adminName = 'Crew Member';
+            persistSession();
             applyRoleUI();
             showToast('Logged in as Crew Member (View Only)');
         }
@@ -999,6 +985,7 @@
             if (enteredPin === state.authSettings.superPin) {
                 state.role = 'super';
                 state.adminName = 'Super Admin';
+                persistSession();
                 pinInput.value = '';
                 applyRoleUI();
                 showToast('Welcome Super Admin! Full controls unlocked.');
@@ -1009,6 +996,7 @@
             if (matchedAdmin) {
                 state.role = 'admin';
                 state.adminName = matchedAdmin.label;
+                persistSession();
                 pinInput.value = '';
                 applyRoleUI();
                 showToast(`Welcome ${matchedAdmin.label}! Organizer mode active.`);
@@ -1022,35 +1010,91 @@
         function logoutSession() {
             state.role = null;
             state.adminName = '';
+            persistSession();
             applyRoleUI();
+        }
+
+        function isAdminRole() {
+            return state.role === 'super' || state.role === 'admin';
+        }
+
+        function applyRoleUI() {
+            const loginScreen = document.getElementById('login-screen');
+            const appShell = document.getElementById('app-shell');
+            const roleBadge = document.getElementById('role-badge');
+
+            if (!state.role) {
+                if (loginScreen) loginScreen.classList.remove('hidden');
+                if (appShell) appShell.classList.add('hidden');
+                return;
+            }
+
+            if (loginScreen) loginScreen.classList.add('hidden');
+            if (appShell) appShell.classList.remove('hidden');
+
+            const isAdmin = isAdminRole();
+            const isSuper = state.role === 'super';
+
+            document.querySelectorAll('.admin-only').forEach(el => {
+                el.classList.toggle('hidden', !isAdmin);
+            });
+
+            document.querySelectorAll('.super-admin-only').forEach(el => {
+                el.classList.toggle('hidden', !isSuper);
+            });
+
+            if (roleBadge) {
+                if (isSuper) {
+                    roleBadge.className = 'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30';
+                    roleBadge.textContent = 'Super Admin';
+                } else if (isAdmin) {
+                    roleBadge.className = 'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30';
+                    roleBadge.textContent = state.adminName || 'Organizer Admin';
+                } else {
+                    roleBadge.className = 'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+                    roleBadge.textContent = 'Crew Member';
+                }
+            }
+
+            renderAll();
         }
 
         function toggleRecoveryBox() {
             const panel = document.getElementById('recovery-panel');
-            if (panel) panel.classList.toggle('hidden');
+            if (!panel) return;
+            panel.classList.toggle('hidden');
+            if (window.lucide) lucide.createIcons();
         }
 
         async function handleRecoverSuperPin(e) {
             e.preventDefault();
-            const wordInput = document.getElementById('recovery-word-input');
-            const enteredWord = (wordInput.value || '').trim();
+            const inputEl = document.getElementById('recovery-word-input');
+            const enteredWord = (inputEl?.value || '').trim();
             const expectedWord = (state.authSettings.recoveryWord || 'LPE').trim();
 
             if (enteredWord.toLowerCase() === expectedWord.toLowerCase()) {
                 state.authSettings.superPin = '6565';
                 await saveAuthSettingsToFirestore();
-                wordInput.value = '';
-                document.getElementById('recovery-panel').classList.add('hidden');
+                if (inputEl) inputEl.value = '';
+                const panel = document.getElementById('recovery-panel');
+                if (panel) panel.classList.add('hidden');
+                const pinInput = document.getElementById('login-pin-input');
+                if (pinInput) {
+                    pinInput.value = '6565';
+                    pinInput.focus();
+                }
                 showToast('Super Admin PIN reset to 6565!');
             } else {
-                showToast('Incorrect Recovery Word!');
+                showToast('Incorrect Secret Recovery Word!');
             }
         }
 
         function openPinManagerModal() {
             if (state.role !== 'super') return;
-            document.getElementById('super-pin-edit').value = state.authSettings.superPin;
-            document.getElementById('recovery-word-edit').value = state.authSettings.recoveryWord;
+            const superPinInput = document.getElementById('super-pin-edit');
+            const recoveryWordInput = document.getElementById('recovery-word-edit');
+            if (superPinInput) superPinInput.value = state.authSettings.superPin || '6565';
+            if (recoveryWordInput) recoveryWordInput.value = state.authSettings.recoveryWord || 'LPE';
             renderAdminPinsList();
             openModal('pin-manager-modal');
         }
@@ -1368,15 +1412,74 @@
         }
 
         function renderTripSwitcher() {
-            const dropdown = document.getElementById('trip-dropdown');
-            if (!dropdown) return;
+            const labelEl = document.getElementById('trip-dropdown-selected-label');
+            const countEl = document.getElementById('trip-dropdown-count');
+            const menuEl = document.getElementById('trip-dropdown-menu');
+            if (!labelEl || !menuEl) return;
 
-            dropdown.innerHTML = state.trips.map(t => {
-                const isSelected = t.id === state.activeTripId ? 'selected' : '';
-                const dateLabel = t.date ? ` (${t.date})` : '';
-                return `<option value="${t.id}" ${isSelected}>${t.title}${dateLabel}</option>`;
+            const activeTrip = getActiveTrip();
+            if (activeTrip) {
+                labelEl.innerHTML = `${activeTrip.title}${activeTrip.date ? ` <span class="text-xs font-normal text-indigo-300/80 ml-1">• ${activeTrip.date}</span>` : ''}`;
+            }
+            if (countEl) {
+                countEl.textContent = `${state.trips.length} Trips`;
+            }
+
+            menuEl.innerHTML = state.trips.map(t => {
+                const isSelected = t.id === state.activeTripId;
+                const expCount = (t.expenses || []).length;
+                return `
+                    <button type="button" onclick="selectTrip('${t.id}')" class="w-full px-3 py-2.5 rounded-xl text-left flex items-center justify-between gap-2 transition-all ${
+                        isSelected
+                            ? 'bg-gradient-to-r from-indigo-600/30 to-violet-600/20 border border-indigo-500/40 text-white shadow-sm'
+                            : 'text-slate-300 hover:bg-slate-900/90 hover:text-white border border-transparent'
+                    }">
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center gap-2">
+                                <span class="w-2 h-2 rounded-full shrink-0 ${isSelected ? 'bg-indigo-400 shadow-sm shadow-indigo-400' : 'bg-slate-600'}"></span>
+                                <span class="text-xs sm:text-sm font-semibold truncate">${t.title}</span>
+                            </div>
+                            <div class="flex items-center gap-2 pl-4 mt-0.5 text-[10px] text-slate-400">
+                                <span>${t.date || 'No Date'}</span>
+                                <span>•</span>
+                                <span>${expCount} bills</span>
+                            </div>
+                        </div>
+                        ${isSelected ? '<i data-lucide="check" class="w-4 h-4 text-indigo-300 shrink-0"></i>' : ''}
+                    </button>
+                `;
             }).join('');
+
+            if (window.lucide) lucide.createIcons();
         }
+
+        function toggleTripDropdown(e) {
+            if (e) e.stopPropagation();
+            const menuEl = document.getElementById('trip-dropdown-menu');
+            const chevronEl = document.getElementById('trip-dropdown-chevron');
+            if (!menuEl) return;
+
+            const willOpen = menuEl.classList.contains('hidden');
+            menuEl.classList.toggle('hidden', !willOpen);
+            if (chevronEl) {
+                chevronEl.classList.toggle('rotate-180', willOpen);
+            }
+            if (willOpen && window.lucide) lucide.createIcons();
+        }
+
+        function closeTripDropdown() {
+            const menuEl = document.getElementById('trip-dropdown-menu');
+            const chevronEl = document.getElementById('trip-dropdown-chevron');
+            if (menuEl) menuEl.classList.add('hidden');
+            if (chevronEl) chevronEl.classList.remove('rotate-180');
+        }
+
+        document.addEventListener('click', (e) => {
+            const wrap = document.getElementById('custom-trip-dropdown-wrap');
+            if (wrap && !wrap.contains(e.target)) {
+                closeTripDropdown();
+            }
+        });
 
         function renderKPIs(trip, metrics) {
             const container = document.getElementById('kpi-grid');
@@ -1813,6 +1916,7 @@
 
         function selectTrip(tripId) {
             state.activeTripId = tripId;
+            closeTripDropdown();
             renderAll();
         }
 
@@ -2091,6 +2195,8 @@
         window.handleUpdateSuperSecurity = handleUpdateSuperSecurity;
 
         window.selectTrip = selectTrip;
+        window.toggleTripDropdown = toggleTripDropdown;
+        window.closeTripDropdown = closeTripDropdown;
         window.confirmDeleteTrip = confirmDeleteTrip;
         window.switchTab = switchTab;
         window.openModal = openModal;
