@@ -1497,7 +1497,13 @@
             while (i < debtors.length && j < creditors.length) {
                 const payAmt = Math.min(debtors[i].amount, creditors[j].amount);
                 if (payAmt > 0.5) {
-                    settlements.push({ from: debtors[i].name, to: creditors[j].name, amount: payAmt });
+                    settlements.push({
+                        fromId: debtors[i].id,
+                        from: debtors[i].name,
+                        toId: creditors[j].id,
+                        to: creditors[j].name,
+                        amount: payAmt
+                    });
                 }
                 debtors[i].amount -= payAmt;
                 creditors[j].amount -= payAmt;
@@ -1808,8 +1814,10 @@
             const tableContainer = document.getElementById('settlement-table-body');
             const directContainer = document.getElementById('direct-settlements-list');
             if (!tableContainer || !directContainer) return;
+            const canEdit = isAdminRole();
 
             tableContainer.innerHTML = metrics.memberStats.map(ms => {
+                const isSettled = Math.abs(ms.balance) <= 0.5;
                 const isPositive = ms.balance >= 0;
                 return `
                     <tr class="border-b border-slate-800/60 text-xs sm:text-sm">
@@ -1819,8 +1827,8 @@
                         </td>
                         <td class="py-3 px-3 text-right text-slate-300">${formatLKR(ms.totalContributed)}</td>
                         <td class="py-3 px-3 text-right text-slate-400">${formatLKR(ms.share)}</td>
-                        <td class="py-3 px-3 text-right font-bold ${isPositive ? 'text-emerald-400' : 'text-rose-400'}">
-                            ${isPositive ? 'Gets ' : 'Pays '}${formatLKR(Math.abs(ms.balance))}
+                        <td class="py-3 px-3 text-right font-bold ${isSettled ? 'text-slate-400' : (isPositive ? 'text-emerald-400' : 'text-rose-400')}">
+                            ${isSettled ? 'Settled ✓' : ((isPositive ? 'Gets ' : 'Pays ') + formatLKR(Math.abs(ms.balance)))}
                         </td>
                     </tr>
                 `;
@@ -1834,13 +1842,21 @@
                 `;
             } else {
                 directContainer.innerHTML = metrics.settlements.map(s => `
-                    <div class="p-3.5 rounded-xl bg-slate-900/90 border border-indigo-500/30 flex items-center justify-between gap-2">
+                    <div class="p-3.5 rounded-xl bg-slate-900/90 border border-indigo-500/30 flex flex-wrap items-center justify-between gap-3">
                         <div class="flex items-center gap-2 text-xs sm:text-sm">
                             <span class="font-bold text-rose-300">${s.from}</span>
                             <i data-lucide="arrow-right" class="w-4 h-4 text-slate-500"></i>
                             <span class="font-bold text-emerald-300">${s.to}</span>
                         </div>
-                        <span class="font-display font-bold text-white text-sm sm:text-base">${formatLKR(s.amount)}</span>
+                        <div class="flex items-center gap-3 ml-auto">
+                            <span class="font-display font-bold text-white text-sm sm:text-base">${formatLKR(s.amount)}</span>
+                            ${canEdit ? `
+                                <button type="button" onclick="recordDirectSettlement('${s.fromId}', '${s.toId}', ${Number(s.amount.toFixed(2))})" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow-lg shadow-emerald-500/20 transition-all">
+                                    <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i>
+                                    <span>Mark Paid</span>
+                                </button>
+                            ` : ''}
+                        </div>
                     </div>
                 `).join('');
             }
@@ -2571,6 +2587,43 @@
             showToast('Payment record deleted');
         }
 
+        function recordDirectSettlement(fromId, toId, amount) {
+            if (!isAdminRole()) return;
+            const trip = getActiveTrip();
+            if (!trip || !fromId || !toId || amount <= 0) return;
+
+            const fromMem = getMemberById(fromId);
+            const toMem = getMemberById(toId);
+            const todayStr = new Date().toISOString().split('T')[0];
+            const cleanAmt = Math.round(amount * 100) / 100;
+
+            trip.collections = trip.collections || [];
+            trip.collections.unshift(
+                {
+                    id: 'col_settle_in_' + Date.now(),
+                    memberId: fromId,
+                    amount: cleanAmt,
+                    deduct: 0,
+                    method: 'Direct Settlement',
+                    date: todayStr,
+                    note: `Paid directly to ${toMem.name}`
+                },
+                {
+                    id: 'col_settle_out_' + (Date.now() + 1),
+                    memberId: toId,
+                    amount: -cleanAmt,
+                    deduct: 0,
+                    method: 'Settlement Refund',
+                    date: todayStr,
+                    note: `Received directly from ${fromMem.name}`
+                }
+            );
+
+            saveTripToFirestore(trip);
+            renderAll();
+            showToast(`Recorded: ${fromMem.name} paid ${formatLKR(cleanAmt)} to ${toMem.name}`);
+        }
+
         function handleSaveDirectoryMember(e) {
             e.preventDefault();
             if (!isAdminRole()) return;
@@ -2662,6 +2715,7 @@
         window.openEditCollectionModal = openEditCollectionModal;
         window.handleSaveCollection = handleSaveCollection;
         window.deleteCollection = deleteCollection;
+        window.recordDirectSettlement = recordDirectSettlement;
         window.openDirectoryMemberModal = openDirectoryMemberModal;
         window.handleSaveDirectoryMember = handleSaveDirectoryMember;
         window.deleteDirectoryMember = deleteDirectoryMember;
