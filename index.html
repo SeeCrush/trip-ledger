@@ -360,17 +360,27 @@
             <section id="panel-trip-crew" class="tab-panel hidden space-y-6 animate-fade-up">
                 <div class="space-y-3">
                     <div class="flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                            <h3 class="font-display text-base sm:text-lg font-bold text-white">1. Trip Crew Roster</h3>
-                            <p class="text-xs text-slate-400">Members attending this trip & their individual contributions</p>
-                        </div>
+                        <button type="button" onclick="toggleRosterSection()" class="flex items-center gap-2.5 text-left group focus:outline-none">
+                            <span id="roster-collapse-icon-wrap" class="w-8 h-8 rounded-xl bg-slate-800/90 group-hover:bg-indigo-500/20 border border-slate-700/80 group-hover:border-indigo-500/40 text-slate-300 group-hover:text-indigo-300 flex items-center justify-center transition-all">
+                                <i id="roster-collapse-chevron" data-lucide="chevron-down" class="w-4 h-4 transition-transform duration-200"></i>
+                            </span>
+                            <div>
+                                <div class="flex items-center gap-2">
+                                    <h3 class="font-display text-base sm:text-lg font-bold text-white group-hover:text-indigo-200 transition-colors">1. Trip Crew Roster</h3>
+                                    <span id="roster-count-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/15 text-indigo-300 border border-indigo-500/25">0 Members</span>
+                                </div>
+                                <p class="text-xs text-slate-400">Members attending this trip & their individual contributions</p>
+                            </div>
+                        </button>
                         <button onclick="openSelectRosterModal()" class="admin-only hidden px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow-lg shadow-indigo-500/20">
                             <i data-lucide="user-check" class="w-4 h-4"></i>
                             <span>Select Trip Members</span>
                         </button>
                     </div>
-                    <div id="trip-roster-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                        <!-- Populated by JS -->
+                    <div id="trip-roster-wrapper" class="transition-all duration-200">
+                        <div id="trip-roster-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                            <!-- Populated by JS -->
+                        </div>
                     </div>
                 </div>
 
@@ -1115,69 +1125,24 @@
             trips: [],
             activeTripId: localStorage.getItem('campus_ledger_active_trip') || '',
             activeTab: 'expenses',
+            rosterCollapsed: false,
             role: localStorage.getItem('campus_ledger_role') || null, // 'super' | 'admin' | 'user'
-            adminName: localStorage.getItem('campus_ledger_admin_name') || '',
+            roleLabel: localStorage.getItem('campus_ledger_role_label') || 'User',
             authSettings: {
                 superPin: '6565',
                 recoveryWord: 'LPE',
                 adminPins: []
-            }
+            },
+            calYear: 2026,
+            calMonth: 11, // 0-indexed (11 = December)
+            calStart: '2026-12-25',
+            calEnd: '2026-12-26',
+            calMode: 'create' // 'create' | 'edit'
         };
 
-        function persistSession() {
-            if (state.role) {
-                localStorage.setItem('campus_ledger_role', state.role);
-                localStorage.setItem('campus_ledger_admin_name', state.adminName || '');
-            } else {
-                localStorage.removeItem('campus_ledger_role');
-                localStorage.removeItem('campus_ledger_admin_name');
-            }
-        }
-        function loginAsUser() {
-            state.role = 'user';
-            state.adminName = 'Crew Member';
-            persistSession();
-            applyRoleUI();
-            showToast('Logged in as Crew Member (View Only)');
-        }
-
-        function handleAdminLogin(e) {
-            e.preventDefault();
-            const pinInput = document.getElementById('login-pin-input');
-            const enteredPin = (pinInput.value || '').trim();
-
-            if (enteredPin === state.authSettings.superPin) {
-                state.role = 'super';
-                state.adminName = 'Super Admin';
-                persistSession();
-                pinInput.value = '';
-                applyRoleUI();
-                showToast('Welcome Super Admin! Full controls unlocked.');
-                return;
-            }
-
-            const matchedAdmin = (state.authSettings.adminPins || []).find(p => p.pin === enteredPin);
-            if (matchedAdmin) {
-                state.role = 'admin';
-                state.adminName = matchedAdmin.label;
-                persistSession();
-                pinInput.value = '';
-                applyRoleUI();
-                showToast(`Welcome ${matchedAdmin.label}! Organizer mode active.`);
-                return;
-            }
-
-            showToast('Invalid PIN! Try again or continue as Crew Member.');
-            pinInput.value = '';
-        }
-
-        function logoutSession() {
-            state.role = null;
-            state.adminName = '';
-            persistSession();
-            applyRoleUI();
-        }
-
+        // ==========================================
+        // ROLE-BASED AUTH & SUPER ADMIN PIN SYSTEM
+        // ==========================================
         function isAdminRole() {
             return state.role === 'super' || state.role === 'admin';
         }
@@ -1188,77 +1153,111 @@
             const roleBadge = document.getElementById('role-badge');
 
             if (!state.role) {
-                if (loginScreen) loginScreen.classList.remove('hidden');
-                if (appShell) appShell.classList.add('hidden');
+                loginScreen.classList.remove('hidden');
+                appShell.classList.add('hidden');
                 return;
             }
 
-            if (loginScreen) loginScreen.classList.add('hidden');
-            if (appShell) appShell.classList.remove('hidden');
+            loginScreen.classList.add('hidden');
+            appShell.classList.remove('hidden');
 
-            const isAdmin = isAdminRole();
-            const isSuper = state.role === 'super';
+            if (state.role === 'super') {
+                roleBadge.textContent = 'Super Admin';
+                roleBadge.className = 'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30';
+            } else if (state.role === 'admin') {
+                roleBadge.textContent = `Admin (${state.roleLabel})`;
+                roleBadge.className = 'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30';
+            } else {
+                roleBadge.textContent = 'Crew Member';
+                roleBadge.className = 'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+            }
 
             document.querySelectorAll('.admin-only').forEach(el => {
-                el.classList.toggle('hidden', !isAdmin);
+                if (isAdminRole()) el.classList.remove('hidden');
+                else el.classList.add('hidden');
             });
 
             document.querySelectorAll('.super-admin-only').forEach(el => {
-                el.classList.toggle('hidden', !isSuper);
+                if (state.role === 'super') el.classList.remove('hidden');
+                else el.classList.add('hidden');
             });
+        }
 
-            if (roleBadge) {
-                if (isSuper) {
-                    roleBadge.className = 'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30';
-                    roleBadge.textContent = 'Super Admin';
-                } else if (isAdmin) {
-                    roleBadge.className = 'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30';
-                    roleBadge.textContent = state.adminName || 'Organizer Admin';
-                } else {
-                    roleBadge.className = 'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
-                    roleBadge.textContent = 'Crew Member';
-                }
+        function loginAsUser() {
+            state.role = 'user';
+            state.roleLabel = 'Crew Member';
+            localStorage.setItem('campus_ledger_role', 'user');
+            localStorage.setItem('campus_ledger_role_label', 'Crew Member');
+            applyRoleUI();
+            renderAll();
+            showToast('Logged in as Crew Member (View Only)');
+        }
+
+        function handleAdminLogin(e) {
+            e.preventDefault();
+            const pin = document.getElementById('login-pin-input').value.trim();
+            if (!pin) return;
+
+            if (pin === state.authSettings.superPin) {
+                state.role = 'super';
+                state.roleLabel = 'Super Admin';
+                localStorage.setItem('campus_ledger_role', 'super');
+                localStorage.setItem('campus_ledger_role_label', 'Super Admin');
+                document.getElementById('login-pin-input').value = '';
+                applyRoleUI();
+                renderAll();
+                showToast('Welcome Super Admin!');
+                return;
             }
 
-            renderAll();
+            const matchedAdmin = (state.authSettings.adminPins || []).find(p => p.pin === pin);
+            if (matchedAdmin) {
+                state.role = 'admin';
+                state.roleLabel = matchedAdmin.label;
+                localStorage.setItem('campus_ledger_role', 'admin');
+                localStorage.setItem('campus_ledger_role_label', matchedAdmin.label);
+                document.getElementById('login-pin-input').value = '';
+                applyRoleUI();
+                renderAll();
+                showToast(`Unlocked Organizer Access (${matchedAdmin.label})`);
+                return;
+            }
+
+            showToast('Invalid Admin PIN! Try again.');
+        }
+
+        function logoutSession() {
+            state.role = null;
+            state.roleLabel = 'User';
+            localStorage.removeItem('campus_ledger_role');
+            localStorage.removeItem('campus_ledger_role_label');
+            applyRoleUI();
         }
 
         function toggleRecoveryBox() {
             const panel = document.getElementById('recovery-panel');
-            if (!panel) return;
-            panel.classList.toggle('hidden');
-            if (window.lucide) lucide.createIcons();
+            if (panel) panel.classList.toggle('hidden');
         }
 
         async function handleRecoverSuperPin(e) {
             e.preventDefault();
-            const inputEl = document.getElementById('recovery-word-input');
-            const enteredWord = (inputEl?.value || '').trim();
-            const expectedWord = (state.authSettings.recoveryWord || 'LPE').trim();
-
-            if (enteredWord.toLowerCase() === expectedWord.toLowerCase()) {
-                state.authSettings.superPin = '6565';
-                await saveAuthSettingsToFirestore();
-                if (inputEl) inputEl.value = '';
-                const panel = document.getElementById('recovery-panel');
-                if (panel) panel.classList.add('hidden');
-                const pinInput = document.getElementById('login-pin-input');
-                if (pinInput) {
-                    pinInput.value = '6565';
-                    pinInput.focus();
-                }
-                showToast('Super Admin PIN reset to 6565!');
-            } else {
-                showToast('Incorrect Secret Recovery Word!');
+            const word = document.getElementById('recovery-word-input').value.trim();
+            const expected = (state.authSettings.recoveryWord || 'LPE').trim();
+            if (word.toLowerCase() !== expected.toLowerCase()) {
+                showToast('Incorrect Recovery Word!');
+                return;
             }
+            state.authSettings.superPin = '6565';
+            await saveAuthSettingsToFirestore();
+            document.getElementById('recovery-word-input').value = '';
+            document.getElementById('recovery-panel').classList.add('hidden');
+            showToast('Super Admin PIN reset to 6565!');
         }
 
         function openPinManagerModal() {
             if (state.role !== 'super') return;
-            const superPinInput = document.getElementById('super-pin-edit');
-            const recoveryWordInput = document.getElementById('recovery-word-edit');
-            if (superPinInput) superPinInput.value = state.authSettings.superPin || '6565';
-            if (recoveryWordInput) recoveryWordInput.value = state.authSettings.recoveryWord || 'LPE';
+            document.getElementById('super-pin-edit').value = state.authSettings.superPin || '6565';
+            document.getElementById('recovery-word-edit').value = state.authSettings.recoveryWord || 'LPE';
             renderAdminPinsList();
             openModal('pin-manager-modal');
         }
@@ -1268,16 +1267,16 @@
             if (!container) return;
             const pins = state.authSettings.adminPins || [];
             if (pins.length === 0) {
-                container.innerHTML = `<p class="text-xs text-slate-500 text-center py-3">No extra organizer PINs created yet.</p>`;
+                container.innerHTML = `<div class="text-xs text-slate-500 text-center py-4 bg-slate-900/60 rounded-xl border border-dashed border-slate-800">No organizer PINs created yet.</div>`;
                 return;
             }
             container.innerHTML = pins.map(p => `
                 <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-900 border border-slate-800">
                     <div>
                         <span class="text-xs font-semibold text-white">${p.label}</span>
-                        <span class="ml-2 text-xs font-mono px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/25">PIN: ${p.pin}</span>
+                        <span class="ml-2 px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 font-mono text-[11px]">PIN: ${p.pin}</span>
                     </div>
-                    <button onclick="deleteAdminPin('${p.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10">
+                    <button type="button" onclick="deleteAdminPin('${p.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition-colors" title="Delete PIN">
                         <i data-lucide="trash-2" class="w-4 h-4"></i>
                     </button>
                 </div>
@@ -1291,12 +1290,10 @@
             const label = document.getElementById('new-admin-label').value.trim();
             const pin = document.getElementById('new-admin-pin').value.trim();
             if (!label || !pin) return;
-
             if (pin === state.authSettings.superPin || (state.authSettings.adminPins || []).some(p => p.pin === pin)) {
                 showToast('This PIN is already in use!');
                 return;
             }
-
             state.authSettings.adminPins = state.authSettings.adminPins || [];
             state.authSettings.adminPins.push({ id: 'pin_' + Date.now(), label, pin });
             await saveAuthSettingsToFirestore();
@@ -1319,88 +1316,86 @@
             const newSuperPin = document.getElementById('super-pin-edit').value.trim();
             const newRecovery = document.getElementById('recovery-word-edit').value.trim();
             if (!newSuperPin || !newRecovery) return;
-
             state.authSettings.superPin = newSuperPin;
             state.authSettings.recoveryWord = newRecovery;
             await saveAuthSettingsToFirestore();
             showToast('Super Admin PIN & Recovery updated!');
         }
 
-        async function saveAuthSettingsToFirestore() {
-            if (!currentUser) return;
-            try {
-                const authDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'authConfig');
-                await setDoc(authDocRef, state.authSettings);
-            } catch (e) {
-                console.error("Failed to save auth settings:", e);
-            }
-        }
-
+        // ==========================================
+        // FIREBASE REAL-TIME SYNC
+        // ==========================================
         function updateSyncBadge(status) {
             const badge = document.getElementById('cloud-sync-badge');
             if (!badge) return;
             if (status === 'live') {
                 badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/25';
-                badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>Live Cloud Sync';
-            } else if (status === 'error') {
-                badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/25';
-                badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>Offline Mode';
-            }
-        }
-
-        async function deleteTripFromFirestore(tripId) {
-            if (!currentUser || !tripId) return;
-            try {
-                const tripRef = doc(db, 'artifacts', appId, 'public', 'data', 'trips', tripId);
-                await deleteDoc(tripRef);
-            } catch (e) {
-                console.error("Failed to delete trip:", e);
-            }
-        }
-
-        async function seedInitialFirestoreData() {
-            if (!currentUser) return;
-            try {
-                for (const mem of INITIAL_DIRECTORY) {
-                    const memRef = doc(db, 'artifacts', appId, 'public', 'data', 'directory', mem.id);
-                    await setDoc(memRef, mem);
-                }
-                for (const trip of INITIAL_TRIPS) {
-                    const tripRef = doc(db, 'artifacts', appId, 'public', 'data', 'trips', trip.id);
-                    await setDoc(tripRef, trip);
-                }
-            } catch (e) {
-                console.error("Error seeding Firestore:", e);
+                badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Live Cloud Sync`;
+            } else if (status === 'saving') {
+                badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-500/15 text-indigo-300 border border-indigo-500/25';
+                badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-indigo-400 animate-ping"></span> Saving...`;
+            } else {
+                badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/25';
+                badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span> Connecting...`;
             }
         }
 
         async function saveTripToFirestore(trip) {
             if (!currentUser || !trip) return;
+            updateSyncBadge('saving');
             try {
-                const tripRef = doc(db, 'artifacts', appId, 'public', 'data', 'trips', trip.id);
-                await setDoc(tripRef, trip);
-            } catch (e) {
-                console.error("Failed to save trip:", e);
+                await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'trips', trip.id), trip);
+                updateSyncBadge('live');
+            } catch (err) {
+                console.error('Error saving trip:', err);
+                updateSyncBadge('error');
             }
         }
 
-        async function saveDirectoryMemberToFirestore(member) {
-            if (!currentUser || !member) return;
+        async function deleteTripFromFirestore(tripId) {
+            if (!currentUser || !tripId) return;
+            updateSyncBadge('saving');
             try {
-                const memRef = doc(db, 'artifacts', appId, 'public', 'data', 'directory', member.id);
-                await setDoc(memRef, member);
-            } catch (e) {
-                console.error("Failed to save member:", e);
+                await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'trips', tripId));
+                updateSyncBadge('live');
+            } catch (err) {
+                console.error('Error deleting trip:', err);
             }
         }
 
-        async function deleteDirectoryMemberFromFirestore(memberId) {
-            if (!currentUser || !memberId) return;
+        async function saveDirectoryToFirestore() {
+            if (!currentUser) return;
+            updateSyncBadge('saving');
             try {
-                const memRef = doc(db, 'artifacts', appId, 'public', 'data', 'directory', memberId);
-                await deleteDoc(memRef);
-            } catch (e) {
-                console.error("Failed to delete member:", e);
+                await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'directory'), { members: state.directory });
+                updateSyncBadge('live');
+            } catch (err) {
+                console.error('Error saving directory:', err);
+            }
+        }
+
+        async function saveAuthSettingsToFirestore() {
+            if (!currentUser) return;
+            updateSyncBadge('saving');
+            try {
+                await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'authConfig'), state.authSettings);
+                updateSyncBadge('live');
+            } catch (err) {
+                console.error('Error saving auth settings:', err);
+            }
+        }
+
+        async function checkAndSeedIfNeeded(isTripsEmpty) {
+            if (isInitialSeedDone || !directoryLoaded || !tripsLoaded) return;
+            isInitialSeedDone = true;
+            if (isTripsEmpty && state.trips.length === 0) {
+                state.directory = JSON.parse(JSON.stringify(INITIAL_DIRECTORY));
+                state.trips = JSON.parse(JSON.stringify(INITIAL_TRIPS));
+                state.activeTripId = state.trips[0].id;
+                await saveDirectoryToFirestore();
+                for (const t of state.trips) {
+                    await saveTripToFirestore(t);
+                }
             }
         }
 
@@ -1412,20 +1407,14 @@
                     await signInAnonymously(auth);
                 }
                 currentUser = auth.currentUser;
-                if (!currentUser) return;
 
-                const dirColRef = collection(db, 'artifacts', appId, 'public', 'data', 'directory');
-                onSnapshot(dirColRef, (snapshot) => {
-                    if (!snapshot.empty) {
-                        state.directory = snapshot.docs.map(d => d.data());
+                const dirDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'directory');
+                onSnapshot(dirDocRef, (docSnap) => {
+                    if (docSnap.exists() && Array.isArray(docSnap.data().members)) {
+                        state.directory = docSnap.data().members;
                     }
                     directoryLoaded = true;
-                    checkAndSeedIfNeeded(snapshot.empty);
                     renderAll();
-                    updateSyncBadge('live');
-                }, (error) => {
-                    console.error("Directory snapshot error:", error);
-                    updateSyncBadge('error');
                 });
 
                 const tripsColRef = collection(db, 'artifacts', appId, 'public', 'data', 'trips');
@@ -1436,15 +1425,16 @@
                         state.trips = fetchedTrips;
                         if (!state.trips.some(t => t.id === state.activeTripId)) {
                             state.activeTripId = state.trips[0].id;
-                            localStorage.setItem('campus_ledger_active_trip', state.activeTripId);
                         }
+                    } else {
+                        state.trips = [];
                     }
                     tripsLoaded = true;
                     checkAndSeedIfNeeded(snapshot.empty);
                     renderAll();
                     updateSyncBadge('live');
                 }, (error) => {
-                    console.error("Trips snapshot error:", error);
+                    console.error('Trips snapshot error:', error);
                     updateSyncBadge('error');
                 });
 
@@ -1458,163 +1448,174 @@
                     }
                 });
             } catch (err) {
-                console.error("Firebase Init Error:", err);
+                console.error('Firebase Init Error:', err);
                 updateSyncBadge('error');
-                if (state.directory.length === 0) state.directory = JSON.parse(JSON.stringify(INITIAL_DIRECTORY));
-                if (state.trips.length === 0) state.trips = JSON.parse(JSON.stringify(INITIAL_TRIPS));
                 renderAll();
             }
         }
 
-        async function checkAndSeedIfNeeded(isEmpty) {
-            if (directoryLoaded && tripsLoaded && !isInitialSeedDone && isEmpty) {
-                isInitialSeedDone = true;
-                await seedInitialFirestoreData();
-            }
+        // ==========================================
+        // CORE CALCULATIONS & HELPERS
+        // ==========================================
+        function formatLKR(num) {
+            const val = Number(num) || 0;
+            const clean = Math.abs(val) < 0.005 ? 0 : val;
+            return 'LKR ' + clean.toLocaleString('en-LK', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         }
 
         function getActiveTrip() {
             return state.trips.find(t => t.id === state.activeTripId) || state.trips[0];
         }
 
-        function getMemberById(memberId) {
-            return state.directory.find(m => m.id === memberId) || { id: memberId, name: 'Unknown Member', nickname: '', color: 'from-slate-500 to-slate-600' };
+        function getMemberById(id) {
+            if (id === 'pool') return { id: 'pool', name: 'Collected Pool', nickname: 'Pool', color: 'from-emerald-500 to-teal-600' };
+            return state.directory.find(m => m.id === id) || { id, name: 'Unknown Member', nickname: '?', color: 'from-slate-600 to-slate-700' };
         }
 
-        function formatLKR(amount) {
-            const num = Number(amount) || 0;
-            return 'LKR ' + num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        function getInitials(name) {
+            if (!name) return '?';
+            const parts = name.trim().split(/\s+/);
+            if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
+            return (parts[0][0] + parts[1][0]).toUpperCase();
         }
 
         function calculateTripMetrics(trip) {
+            if (!trip) {
+                return {
+                    totalExpenses: 0,
+                    poolExpenses: 0,
+                    outOfPocketExpenses: 0,
+                    unsettledOutOfPocket: 0,
+                    totalCollected: 0,
+                    transferredOutTotal: 0,
+                    poolCashRemaining: 0,
+                    activeCount: 0,
+                    perHeadShare: 0,
+                    memberStats: [],
+                    settlements: []
+                };
+            }
+
             const expenses = trip.expenses || [];
             const collections = trip.collections || [];
             const roster = trip.roster || [];
 
-            const totalExpenses = expenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
-            const totalCollected = collections.reduce((sum, c) => sum + (Number(c.amount) || 0), 0);
-            const totalDeductions = collections.reduce((sum, c) => sum + (Number(c.deduct) || 0), 0);
-            const transferredOut = (trip.transfersOut || []).reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
-
-            const outOfPocketByMember = {};
+            let totalExpenses = 0;
             let poolExpenses = 0;
+            let outOfPocketExpenses = 0;
+            const outOfPocketByMember = {};
+
             expenses.forEach(exp => {
                 const amt = Number(exp.amount) || 0;
-                if (exp.paidBy && exp.paidBy !== 'pool') {
-                    outOfPocketByMember[exp.paidBy] = (outOfPocketByMember[exp.paidBy] || 0) + amt;
-                } else {
+                totalExpenses += amt;
+                if (!exp.paidBy || exp.paidBy === 'pool') {
                     poolExpenses += amt;
+                } else {
+                    outOfPocketExpenses += amt;
+                    outOfPocketByMember[exp.paidBy] = (outOfPocketByMember[exp.paidBy] || 0) + amt;
                 }
             });
 
-            // Account for direct settlements & pool reimbursements when calculating remaining Pool cash & Unsettled Out-of-Pocket
-            let directReimbursed = 0;
-            let poolReimbursed = 0;
-            collections.forEach(c => {
-                const amt = Number(c.amount) || 0;
-                if (c.method === 'Direct Settlement' && amt > 0) {
-                    directReimbursed += amt;
-                } else if (c.method === 'Pool Reimbursement' && amt < 0) {
-                    poolReimbursed += Math.abs(amt);
+            let totalCollected = 0;
+            let transferredOutTotal = 0;
+            let poolReimbursedTotal = 0;
+            const collectedByMember = {};
+
+            collections.forEach(col => {
+                const amt = Number(col.amount) || 0;
+                const ded = Number(col.deduct) || 0;
+                totalCollected += amt;
+                if (col.isTransferOut) {
+                    transferredOutTotal += Math.abs(amt);
+                }
+                if (col.isPoolReimbursement) {
+                    poolReimbursedTotal += Math.abs(amt);
+                }
+                if (col.memberId && col.memberId !== 'pool') {
+                    collectedByMember[col.memberId] = (collectedByMember[col.memberId] || 0) + amt + ded;
                 }
             });
-
-            const totalOutOfPocket = totalExpenses - poolExpenses;
-            const unsettledOutOfPocket = Math.max(0, Math.round((totalOutOfPocket - directReimbursed - poolReimbursed) * 100) / 100);
 
             const activeRoster = roster.filter(r => !r.absent);
             const activeCount = activeRoster.length;
             const perHeadShare = activeCount > 0 ? totalExpenses / activeCount : 0;
 
-            const baseStats = roster.map(r => {
-                const member = getMemberById(r.memberId);
-                const memberCols = collections.filter(c => c.memberId === r.memberId);
-                const collected = memberCols.reduce((sum, c) => sum + (Number(c.amount) || 0), 0);
-                const deduct = memberCols.reduce((sum, c) => sum + (Number(c.deduct) || 0), 0);
+            const memberStats = roster.map(r => {
+                const mem = getMemberById(r.memberId);
+                const collected = collectedByMember[r.memberId] || 0;
                 const outOfPocket = outOfPocketByMember[r.memberId] || 0;
-                const baseContributed = collected + deduct + outOfPocket;
-                const share = r.absent ? 0 : perHeadShare;
-                const baseBalance = baseContributed - share;
-
-                return { ...r, member, collected, deduct, outOfPocket, baseContributed, share, baseBalance };
+                const totalPaid = collected + outOfPocket;
+                const fairShare = r.absent ? 0 : perHeadShare;
+                const balance = totalPaid - fairShare;
+                return {
+                    ...mem,
+                    memberId: r.memberId,
+                    absent: !!r.absent,
+                    collected,
+                    outOfPocket,
+                    totalPaid,
+                    fairShare,
+                    balance
+                };
             });
 
-            // Deduct transferred-out surplus proportionally from members who had positive surplus ("Gets LKR...")
-            const totalPositiveSurplus = baseStats.reduce((sum, m) => sum + (m.baseBalance > 0 ? m.baseBalance : 0), 0);
-            const memberStats = baseStats.map(m => {
-                let transferredShare = 0;
-                if (transferredOut > 0 && totalPositiveSurplus > 0 && m.baseBalance > 0) {
-                    transferredShare = Math.round(((m.baseBalance / totalPositiveSurplus) * transferredOut) * 100) / 100;
-                }
-                const totalContributed = Math.round((m.baseContributed - transferredShare) * 100) / 100;
-                const balance = Math.round((m.baseBalance - transferredShare) * 100) / 100;
-                return { ...m, transferredShare, totalContributed, balance };
+            let poolCashRemaining = totalCollected - poolExpenses;
+            if (Math.abs(poolCashRemaining) < 0.5) poolCashRemaining = 0;
+
+            const unsettledOutOfPocket = Math.max(0, outOfPocketExpenses - poolReimbursedTotal);
+
+            // Compute Direct Settlements (Who Pays Whom)
+            const debtors = [];
+            const creditors = [];
+            memberStats.forEach(ms => {
+                if (ms.balance < -0.5) debtors.push({ ...ms, remaining: Math.abs(ms.balance) });
+                else if (ms.balance > 0.5) creditors.push({ ...ms, remaining: ms.balance });
             });
-
-            const debtors = memberStats
-                .filter(m => m.balance < -0.5)
-                .map(m => ({ id: m.memberId, name: m.member.name, amount: Math.abs(m.balance) }))
-                .sort((a, b) => b.amount - a.amount);
-
-            const creditors = memberStats
-                .filter(m => m.balance > 0.5)
-                .map(m => ({ id: m.memberId, name: m.member.name, amount: m.balance }))
-                .sort((a, b) => b.amount - a.amount);
-
-            // Actual cash in the pool: money collected (excluding direct peer-to-peer transfers) minus pool expenses, pool reimbursements, and transfers out
-            const cashIntoPool = collections.reduce((sum, c) => {
-                if (c.method === 'Direct Settlement' || c.method === 'Settlement Refund' || c.method === 'Pool Reimbursement') {
-                    return sum;
-                }
-                return sum + (Number(c.amount) || 0);
-            }, 0);
-            const rawPoolCash = Math.round((cashIntoPool - poolExpenses - poolReimbursed - transferredOut) * 100) / 100;
-            const poolCashRemaining = Math.abs(rawPoolCash) <= 0.5 ? 0 : rawPoolCash;
 
             const settlements = [];
             let i = 0, j = 0;
-            // 1. First match debtors directly with any members who overpaid out-of-pocket (creditors)
             while (i < debtors.length && j < creditors.length) {
-                const payAmt = Math.min(debtors[i].amount, creditors[j].amount);
+                const payAmt = Math.min(debtors[i].remaining, creditors[j].remaining);
                 if (payAmt > 0.5) {
                     settlements.push({
-                        type: 'peer',
-                        fromId: debtors[i].id,
-                        from: debtors[i].name,
-                        toId: creditors[j].id,
-                        to: creditors[j].name,
-                        amount: Math.round(payAmt * 100) / 100
+                        fromId: debtors[i].memberId,
+                        fromName: debtors[i].name,
+                        toId: creditors[j].memberId,
+                        toName: creditors[j].name,
+                        amount: payAmt,
+                        isPoolPayment: false
                     });
                 }
-                debtors[i].amount -= payAmt;
-                creditors[j].amount -= payAmt;
-                if (debtors[i].amount <= 0.5) i++;
-                if (creditors[j].amount <= 0.5) j++;
+                debtors[i].remaining -= payAmt;
+                creditors[j].remaining -= payAmt;
+                if (debtors[i].remaining <= 0.5) i++;
+                if (creditors[j].remaining <= 0.5) j++;
             }
 
-            // 2. Any remaining debtors owe their balance into the Collected Pool (so the Pool reaches 0.00)
-            while (i < debtors.length) {
-                if (debtors[i].amount > 0.5) {
-                    settlements.push({
-                        type: 'pool',
-                        fromId: debtors[i].id,
-                        from: debtors[i].name,
-                        toId: 'pool',
-                        to: 'Collected Pool',
-                        amount: Math.round(debtors[i].amount * 100) / 100
-                    });
+            // If pool cash still remains and debtors still owe money to cover the pool gap
+            if (poolCashRemaining > 0.5) {
+                while (i < debtors.length) {
+                    if (debtors[i].remaining > 0.5) {
+                        settlements.push({
+                            fromId: debtors[i].memberId,
+                            fromName: debtors[i].name,
+                            toId: 'pool',
+                            toName: 'Collected Pool',
+                            amount: debtors[i].remaining,
+                            isPoolPayment: true
+                        });
+                    }
+                    i++;
                 }
-                i++;
             }
 
             return {
                 totalExpenses,
                 poolExpenses,
-                totalOutOfPocket,
+                outOfPocketExpenses,
                 unsettledOutOfPocket,
                 totalCollected,
-                totalDeductions,
-                transferredOut,
+                transferredOutTotal,
                 poolCashRemaining,
                 activeCount,
                 perHeadShare,
@@ -1623,193 +1624,195 @@
             };
         }
 
-        function switchTab(tabName) {
-            state.activeTab = tabName;
-            document.querySelectorAll('.tab-btn').forEach(btn => {
-                const isTarget = btn.dataset.tab === tabName;
-                btn.classList.toggle('bg-indigo-600', isTarget);
-                btn.classList.toggle('text-white', isTarget);
-                btn.classList.toggle('shadow-lg', isTarget);
-                btn.classList.toggle('shadow-indigo-500/25', isTarget);
-                btn.classList.toggle('text-slate-400', !isTarget);
-                btn.classList.toggle('hover:text-white', !isTarget);
-            });
+        // ==========================================
+        // RENDER FUNCTIONS
+        // ==========================================
+        function renderAll() {
+            applyRoleUI();
+            if (!state.role) return;
 
-            document.querySelectorAll('.tab-panel').forEach(panel => {
-                panel.classList.toggle('hidden', panel.id !== `panel-${tabName}`);
-            });
-
-            renderAll();
-        }
-
-        function renderTripSwitcher() {
-            const labelEl = document.getElementById('trip-dropdown-selected-label');
-            const countEl = document.getElementById('trip-dropdown-count');
-            const menuEl = document.getElementById('trip-dropdown-menu');
-            if (!labelEl || !menuEl) return;
-
-            const activeTrip = getActiveTrip();
-            if (activeTrip) {
-                labelEl.innerHTML = `${activeTrip.title}${activeTrip.date ? ` <span class="text-xs font-normal text-indigo-300/80 ml-1">• ${activeTrip.date}</span>` : ''}`;
-            }
-            if (countEl) {
-                countEl.textContent = `${state.trips.length} Trips`;
-            }
-
-            menuEl.innerHTML = state.trips.map(t => {
-                const isSelected = t.id === state.activeTripId;
-                const expCount = (t.expenses || []).length;
-                return `
-                    <button type="button" onclick="selectTrip('${t.id}')" class="w-full px-3 py-2.5 rounded-xl text-left flex items-center justify-between gap-2 transition-all ${
-                        isSelected
-                            ? 'bg-gradient-to-r from-indigo-600/30 to-violet-600/20 border border-indigo-500/40 text-white shadow-sm'
-                            : 'text-slate-300 hover:bg-slate-900/90 hover:text-white border border-transparent'
-                    }">
-                        <div class="min-w-0 flex-1">
-                            <div class="flex items-center gap-2">
-                                <span class="w-2 h-2 rounded-full shrink-0 ${isSelected ? 'bg-indigo-400 shadow-sm shadow-indigo-400' : 'bg-slate-600'}"></span>
-                                <span class="text-xs sm:text-sm font-semibold truncate">${t.title}</span>
-                            </div>
-                            <div class="flex items-center gap-2 pl-4 mt-0.5 text-[10px] text-slate-400">
-                                <span>${t.date || 'No Date'}</span>
-                                <span>•</span>
-                                <span>${expCount} bills</span>
-                            </div>
-                        </div>
-                        ${isSelected ? '<i data-lucide="check" class="w-4 h-4 text-indigo-300 shrink-0"></i>' : ''}
-                    </button>
-                `;
-            }).join('');
-
-            if (window.lucide) lucide.createIcons();
-        }
-
-        function toggleTripDropdown(e) {
-            if (e) e.stopPropagation();
-            const menuEl = document.getElementById('trip-dropdown-menu');
-            const chevronEl = document.getElementById('trip-dropdown-chevron');
-            if (!menuEl) return;
-
-            const willOpen = menuEl.classList.contains('hidden');
-            menuEl.classList.toggle('hidden', !willOpen);
-            if (chevronEl) {
-                chevronEl.classList.toggle('rotate-180', willOpen);
-            }
-            if (willOpen && window.lucide) lucide.createIcons();
-        }
-
-        function closeTripDropdown() {
-            const menuEl = document.getElementById('trip-dropdown-menu');
-            const chevronEl = document.getElementById('trip-dropdown-chevron');
-            if (menuEl) menuEl.classList.add('hidden');
-            if (chevronEl) chevronEl.classList.remove('rotate-180');
-        }
-
-        document.addEventListener('click', (e) => {
-            const wrap = document.getElementById('custom-trip-dropdown-wrap');
-            if (wrap && !wrap.contains(e.target)) {
-                closeTripDropdown();
-            }
-        });
-
-        function renderKPIs(trip, metrics) {
-            const container = document.getElementById('kpi-grid');
-            if (!container) return;
-            const poolStatusColor = metrics.poolCashRemaining >= 0 ? 'text-emerald-400' : 'text-rose-400';
-            const transferNote = metrics.transferredOut > 0
-                ? `<span class="block text-[10px] text-amber-400/90 mt-0.5">Transferred out: ${formatLKR(metrics.transferredOut)}</span>`
-                : '';
-
-            container.innerHTML = `
-                <div class="glass-card rounded-2xl p-4 sm:p-5 border border-slate-800/80">
-                    <div class="flex items-center justify-between mb-2">
-                        <span class="text-xs font-medium text-slate-400">Total Expenses</span>
-                        <div class="w-8 h-8 rounded-lg bg-rose-500/10 flex items-center justify-center text-rose-400">
-                            <i data-lucide="receipt" class="w-4 h-4"></i>
-                        </div>
-                    </div>
-                    <div class="font-display text-lg sm:text-2xl font-bold text-white">${formatLKR(metrics.totalExpenses)}</div>
-                    <p class="text-[11px] text-slate-500 mt-1">${(trip.expenses || []).length} items recorded</p>
-                </div>
-
-                <div class="glass-card rounded-2xl p-4 sm:p-5 border border-slate-800/80">
-                    <div class="flex items-center justify-between mb-2">
-                        <span class="text-xs font-medium text-slate-400">Funds Collected</span>
-                        <div class="w-8 h-8 rounded-lg bg-emerald-500/10 flex items-center justify-center text-emerald-400">
-                            <i data-lucide="wallet" class="w-4 h-4"></i>
-                        </div>
-                    </div>
-                    <div class="font-display text-lg sm:text-2xl font-bold text-emerald-400">${formatLKR(metrics.totalCollected)}</div>
-                    <p class="text-[11px] text-slate-500 mt-1">Pool cash left: <span class="${poolStatusColor} font-semibold">${formatLKR(metrics.poolCashRemaining)}</span>${transferNote}</p>
-                </div>
-
-                <div class="glass-card rounded-2xl p-4 sm:p-5 border border-slate-800/80">
-                    <div class="flex items-center justify-between mb-2">
-                        <span class="text-xs font-medium text-slate-400">Per Head Share</span>
-                        <div class="w-8 h-8 rounded-lg bg-indigo-500/10 flex items-center justify-center text-indigo-400">
-                            <i data-lucide="users" class="w-4 h-4"></i>
-                        </div>
-                    </div>
-                    <div class="font-display text-lg sm:text-2xl font-bold text-indigo-300">${formatLKR(metrics.perHeadShare)}</div>
-                    <p class="text-[11px] text-slate-500 mt-1">Split across ${metrics.activeCount} active crew</p>
-                </div>
-
-                <div class="glass-card rounded-2xl p-4 sm:p-5 border border-slate-800/80">
-                    <div class="flex items-center justify-between mb-2">
-                        <span class="text-xs font-medium text-slate-400">Out-of-Pocket Paid</span>
-                        <div class="w-8 h-8 rounded-lg bg-amber-500/10 flex items-center justify-center text-amber-400">
-                            <i data-lucide="hand-coins" class="w-4 h-4"></i>
-                        </div>
-                    </div>
-                    <div class="font-display text-lg sm:text-2xl font-bold ${metrics.unsettledOutOfPocket > 0 ? 'text-amber-300' : 'text-emerald-400'}">${formatLKR(metrics.unsettledOutOfPocket)}</div>
-                    <p class="text-[11px] text-slate-500 mt-1">${metrics.unsettledOutOfPocket > 0 ? `Pending reimbursement (Total: ${formatLKR(metrics.totalOutOfPocket)})` : `All direct bills settled (Total: ${formatLKR(metrics.totalOutOfPocket)})`}</p>
-                </div>
-            `;
-        }
-
-        function renderExpenses() {
+            renderTripSelector();
             const trip = getActiveTrip();
-            const container = document.getElementById('expenses-list');
-            if (!container || !trip) return;
-
-            const searchVal = (document.getElementById('expense-search')?.value || '').toLowerCase();
-            const catVal = document.getElementById('expense-filter-cat')?.value || 'ALL';
-            const canEdit = isAdminRole();
-
-            const filtered = (trip.expenses || []).filter(exp => {
-                const matchesSearch = exp.title.toLowerCase().includes(searchVal) || (exp.note || '').toLowerCase().includes(searchVal);
-                const matchesCat = catVal === 'ALL' || exp.category === catVal;
-                return matchesSearch && matchesCat;
-            });
-
-            if (filtered.length === 0) {
-                container.innerHTML = `
-                    <div class="text-center py-12 glass-card rounded-2xl border border-dashed border-slate-800">
-                        <p class="text-slate-400 text-sm">No expenses recorded matching your filter.</p>
+            if (!trip) {
+                document.getElementById('kpi-grid').innerHTML = `
+                    <div class="col-span-full glass-card rounded-2xl border border-slate-800 p-8 text-center text-slate-400 text-sm">
+                        ${tripsLoaded ? 'No trips found. Click "+ New Trip" to start!' : 'Syncing your trips from Cloud...'}
                     </div>
                 `;
                 return;
             }
 
+            const metrics = calculateTripMetrics(trip);
+            renderKPIs(trip, metrics);
+            renderExpenses(trip);
+            renderCrewAndCollections(trip, metrics);
+            renderSettlements(trip, metrics);
+            renderDirectory();
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function renderTripSelector() {
+            const labelEl = document.getElementById('trip-dropdown-selected-label');
+            const countEl = document.getElementById('trip-dropdown-count');
+            const menuEl = document.getElementById('trip-dropdown-menu');
+            const activeTrip = getActiveTrip();
+
+            if (countEl) {
+                countEl.textContent = tripsLoaded ? `${state.trips.length} ${state.trips.length === 1 ? 'Trip' : 'Trips'}` : '...';
+            }
+
+            if (!activeTrip) {
+                if (labelEl) labelEl.textContent = tripsLoaded ? 'No trips available' : 'Syncing trips...';
+                if (menuEl) menuEl.innerHTML = '';
+                return;
+            }
+
+            if (labelEl) {
+                labelEl.innerHTML = `${activeTrip.title} <span class="text-indigo-300/80 font-normal text-xs ml-1">• ${activeTrip.date || ''}</span>`;
+            }
+
+            if (menuEl) {
+                menuEl.innerHTML = state.trips.map(t => {
+                    const isSelected = t.id === activeTrip.id;
+                    const billCount = (t.expenses || []).length;
+                    return `
+                        <button type="button" onclick="selectTripFromDropdown('${t.id}')" class="w-full px-3 py-2.5 rounded-xl flex items-center justify-between gap-2 text-left transition-all ${isSelected ? 'bg-indigo-600/25 border border-indigo-500/40 text-white' : 'hover:bg-slate-900 text-slate-300'}">
+                            <div class="min-w-0">
+                                <div class="text-xs sm:text-sm font-semibold truncate ${isSelected ? 'text-white' : 'text-slate-200'}">${t.title}</div>
+                                <div class="text-[11px] text-slate-400">${t.date || 'No date'} • ${billCount} ${billCount === 1 ? 'bill' : 'bills'}</div>
+                            </div>
+                            ${isSelected ? `<i data-lucide="check-circle-2" class="w-4 h-4 text-indigo-400 shrink-0"></i>` : ''}
+                        </button>
+                    `;
+                }).join('');
+            }
+        }
+
+        function toggleTripDropdown(e) {
+            if (e) e.stopPropagation();
+            const menu = document.getElementById('trip-dropdown-menu');
+            const chevron = document.getElementById('trip-dropdown-chevron');
+            if (!menu) return;
+            const willOpen = menu.classList.contains('hidden');
+            menu.classList.toggle('hidden', !willOpen);
+            if (chevron) chevron.classList.toggle('rotate-180', willOpen);
+            if (willOpen && window.lucide) lucide.createIcons();
+        }
+
+        function selectTripFromDropdown(tripId) {
+            state.activeTripId = tripId;
+            localStorage.setItem('campus_ledger_active_trip', tripId);
+            const menu = document.getElementById('trip-dropdown-menu');
+            const chevron = document.getElementById('trip-dropdown-chevron');
+            if (menu) menu.classList.add('hidden');
+            if (chevron) chevron.classList.remove('rotate-180');
+            renderAll();
+        }
+
+        document.addEventListener('click', (e) => {
+            const wrap = document.getElementById('custom-trip-dropdown-wrap');
+            const menu = document.getElementById('trip-dropdown-menu');
+            const chevron = document.getElementById('trip-dropdown-chevron');
+            if (wrap && menu && !wrap.contains(e.target)) {
+                menu.classList.add('hidden');
+                if (chevron) chevron.classList.remove('rotate-180');
+            }
+        });
+
+        function renderKPIs(trip, metrics) {
+            const grid = document.getElementById('kpi-grid');
+            if (!grid) return;
+
+            const poolColor = metrics.poolCashRemaining < -0.5 ? 'text-rose-400' : 'text-emerald-400';
+            const transferNote = metrics.transferredOutTotal > 0
+                ? `<div class="text-[10px] text-amber-400 mt-0.5">Transferred out: ${formatLKR(metrics.transferredOutTotal)}</div>`
+                : '';
+
+            grid.innerHTML = `
+                <div class="glass-card rounded-2xl border border-slate-800/80 p-4 flex flex-col justify-between">
+                    <div class="flex items-center justify-between text-slate-400 text-xs">
+                        <span>Total Expenses</span>
+                        <span class="w-7 h-7 rounded-lg bg-rose-500/15 text-rose-400 flex items-center justify-center"><i data-lucide="receipt" class="w-4 h-4"></i></span>
+                    </div>
+                    <div class="mt-2">
+                        <div class="font-display text-lg sm:text-2xl font-extrabold text-white">${formatLKR(metrics.totalExpenses)}</div>
+                        <div class="text-[11px] text-slate-400 mt-0.5">${(trip.expenses || []).length} items recorded</div>
+                    </div>
+                </div>
+
+                <div class="glass-card rounded-2xl border border-slate-800/80 p-4 flex flex-col justify-between">
+                    <div class="flex items-center justify-between text-slate-400 text-xs">
+                        <span>Funds Collected</span>
+                        <span class="w-7 h-7 rounded-lg bg-emerald-500/15 text-emerald-400 flex items-center justify-center"><i data-lucide="wallet" class="w-4 h-4"></i></span>
+                    </div>
+                    <div class="mt-2">
+                        <div class="font-display text-lg sm:text-2xl font-extrabold text-emerald-400">${formatLKR(metrics.totalCollected)}</div>
+                        <div class="text-[11px] text-slate-400 mt-0.5">Pool cash left: <strong class="${poolColor}">${formatLKR(metrics.poolCashRemaining)}</strong></div>
+                        ${transferNote}
+                    </div>
+                </div>
+
+                <div class="glass-card rounded-2xl border border-slate-800/80 p-4 flex flex-col justify-between">
+                    <div class="flex items-center justify-between text-slate-400 text-xs">
+                        <span>Per Head Share</span>
+                        <span class="w-7 h-7 rounded-lg bg-indigo-500/15 text-indigo-400 flex items-center justify-center"><i data-lucide="users" class="w-4 h-4"></i></span>
+                    </div>
+                    <div class="mt-2">
+                        <div class="font-display text-lg sm:text-2xl font-extrabold text-indigo-300">${formatLKR(metrics.perHeadShare)}</div>
+                        <div class="text-[11px] text-slate-400 mt-0.5">Split across ${metrics.activeCount} active crew</div>
+                    </div>
+                </div>
+
+                <div class="glass-card rounded-2xl border border-slate-800/80 p-4 flex flex-col justify-between">
+                    <div class="flex items-center justify-between text-slate-400 text-xs">
+                        <span>Out-of-Pocket Paid</span>
+                        <span class="w-7 h-7 rounded-lg bg-amber-500/15 text-amber-400 flex items-center justify-center"><i data-lucide="hand-coins" class="w-4 h-4"></i></span>
+                    </div>
+                    <div class="mt-2">
+                        <div class="font-display text-lg sm:text-2xl font-extrabold text-amber-400">${formatLKR(metrics.unsettledOutOfPocket)}</div>
+                        <div class="text-[11px] text-slate-400 mt-0.5">${metrics.outOfPocketExpenses > 0 ? `Pending reimbursement (Total: ${formatLKR(metrics.outOfPocketExpenses)})` : 'Paid directly by individuals'}</div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderExpenses(trip = getActiveTrip()) {
+            const container = document.getElementById('expenses-list');
+            if (!container || !trip) return;
+            const search = (document.getElementById('expense-search')?.value || '').toLowerCase();
+            const catFilter = document.getElementById('expense-filter-cat')?.value || 'ALL';
+            const canEdit = isAdminRole();
+
+            const filtered = (trip.expenses || []).filter(exp => {
+                const matchesSearch = (exp.title || '').toLowerCase().includes(search) || (exp.note || '').toLowerCase().includes(search);
+                const matchesCat = catFilter === 'ALL' || exp.category === catFilter;
+                return matchesSearch && matchesCat;
+            });
+
+            if (filtered.length === 0) {
+                container.innerHTML = `<div class="glass-card rounded-2xl border border-slate-800 p-8 text-center text-slate-400 text-xs sm:text-sm">No expenses recorded matching your filter.</div>`;
+                return;
+            }
+
             container.innerHTML = filtered.map(exp => {
-                const isDirect = exp.paidBy && exp.paidBy !== 'pool';
-                const payerName = isDirect ? getMemberById(exp.paidBy).name : 'Collected Pool';
+                const payer = getMemberById(exp.paidBy || 'pool');
+                const isPool = !exp.paidBy || exp.paidBy === 'pool';
                 return `
-                    <div class="glass-card rounded-2xl p-4 border border-slate-800/80 flex items-center justify-between gap-3 hover:border-slate-700 transition-all">
+                    <div class="glass-card rounded-2xl border border-slate-800/80 p-3.5 sm:p-4 flex items-center justify-between gap-3 hover:border-slate-700 transition-all">
                         <div class="min-w-0 flex-1">
                             <div class="flex flex-wrap items-center gap-2">
-                                <h4 class="font-semibold text-white text-sm sm:text-base truncate">${exp.title}</h4>
-                                <span class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">${exp.category}</span>
-                                <span class="text-[10px] px-2 py-0.5 rounded-full ${isDirect ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30' : 'bg-emerald-500/10 text-emerald-300 border border-emerald-500/20'}">
-                                    Paid by: ${payerName}
+                                <h4 class="font-semibold text-white text-sm truncate">${exp.title}</h4>
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-800 text-slate-300 border border-slate-700">${exp.category || 'Other'}</span>
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${isPool ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/25' : 'bg-amber-500/15 text-amber-300 border border-amber-500/25'}">
+                                    Paid by: ${payer.name}
                                 </span>
                             </div>
                             ${exp.note ? `<p class="text-xs text-slate-400 mt-1">${exp.note}</p>` : ''}
                         </div>
                         <div class="flex items-center gap-3 shrink-0">
-                            <span class="font-display font-bold text-sm sm:text-base text-white">${formatLKR(exp.amount)}</span>
+                            <span class="font-display font-bold text-white text-sm sm:text-base">${formatLKR(exp.amount)}</span>
                             ${canEdit ? `
-                                <button onclick="deleteExpense('${exp.id}')" class="p-2 rounded-xl text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition-colors">
+                                <button onclick="deleteExpense('${exp.id}')" class="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition-colors" title="Delete Expense">
                                     <i data-lucide="trash-2" class="w-4 h-4"></i>
                                 </button>
                             ` : ''}
@@ -1820,778 +1823,301 @@
             if (window.lucide) lucide.createIcons();
         }
 
+        function toggleRosterSection() {
+            state.rosterCollapsed = !state.rosterCollapsed;
+            const wrapper = document.getElementById('trip-roster-wrapper');
+            const chevron = document.getElementById('roster-collapse-chevron');
+            if (wrapper) wrapper.classList.toggle('hidden', state.rosterCollapsed);
+            if (chevron) chevron.classList.toggle('-rotate-90', state.rosterCollapsed);
+        }
+
         function renderCrewAndCollections(trip, metrics) {
             const rosterContainer = document.getElementById('trip-roster-list');
             const colContainer = document.getElementById('collections-list');
-            if (!rosterContainer || !colContainer) return;
+            const badge = document.getElementById('roster-count-badge');
+            const wrapper = document.getElementById('trip-roster-wrapper');
+            const chevron = document.getElementById('roster-collapse-chevron');
             const canEdit = isAdminRole();
 
-            if (metrics.memberStats.length === 0) {
-                rosterContainer.innerHTML = `<p class="text-sm text-slate-400 col-span-full text-center py-6">No members added to this trip yet.</p>`;
-            } else {
-                rosterContainer.innerHTML = metrics.memberStats.map(ms => {
-                    const balColor = ms.balance >= 0 ? 'text-emerald-400' : 'text-rose-400';
-                    return `
-                        <div class="glass-card rounded-2xl p-4 border ${ms.absent ? 'border-slate-800/40 opacity-60' : 'border-slate-800/90'} flex flex-col justify-between gap-3">
-                            <div class="flex items-start justify-between gap-2">
-                                <div class="flex items-center gap-3">
-                                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br ${ms.member.color || 'from-indigo-500 to-violet-600'} flex items-center justify-center font-bold text-white text-sm shrink-0">
-                                        ${ms.member.name.substring(0, 2).toUpperCase()}
+            if (badge) badge.textContent = `${metrics.memberStats.length} ${metrics.memberStats.length === 1 ? 'Member' : 'Members'}`;
+            if (wrapper) wrapper.classList.toggle('hidden', state.rosterCollapsed);
+            if (chevron) chevron.classList.toggle('-rotate-90', state.rosterCollapsed);
+
+            if (rosterContainer) {
+                if (metrics.memberStats.length === 0) {
+                    rosterContainer.innerHTML = `<div class="col-span-full glass-card rounded-2xl border border-slate-800 p-6 text-center text-slate-400 text-xs">No crew members selected for this trip yet.</div>`;
+                } else {
+                    rosterContainer.innerHTML = metrics.memberStats.map(ms => `
+                        <div class="glass-card rounded-2xl border ${ms.absent ? 'border-slate-800/50 opacity-60' : 'border-slate-800/90'} p-4 space-y-3">
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="flex items-center gap-2.5 min-w-0">
+                                    <div class="w-9 h-9 rounded-xl bg-gradient-to-br ${ms.color || 'from-indigo-500 to-violet-600'} flex items-center justify-center font-display font-bold text-xs text-white shrink-0">
+                                        ${getInitials(ms.name)}
                                     </div>
-                                    <div>
-                                        <h4 class="font-semibold text-white text-sm">${ms.member.name}</h4>
-                                        <span class="text-[11px] ${ms.absent ? 'text-rose-400' : 'text-emerald-400'} font-medium">
-                                            ${ms.absent ? 'Absent (0 Share)' : 'Attending'}
-                                        </span>
+                                    <div class="min-w-0">
+                                        <h4 class="font-semibold text-white text-xs sm:text-sm truncate">${ms.name}</h4>
+                                        <span class="text-[11px] font-medium ${ms.absent ? 'text-amber-400' : 'text-emerald-400'}">${ms.absent ? 'Absent (Not Split)' : 'Attending'}</span>
                                     </div>
                                 </div>
                                 ${canEdit ? `
-                                    <div class="flex items-center gap-1">
-                                        <button onclick="toggleRosterAbsent('${ms.memberId}')" class="px-2 py-1 rounded-lg text-[10px] font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300">
+                                    <div class="flex items-center gap-1 shrink-0">
+                                        <button onclick="toggleMemberAbsent('${ms.memberId}')" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] font-semibold text-slate-300">
                                             ${ms.absent ? 'Mark Present' : 'Absent'}
                                         </button>
-                                        <button onclick="removeMemberFromTrip('${ms.memberId}')" class="p-1.5 rounded-lg text-slate-500 hover:text-rose-400">
+                                        <button onclick="removeMemberFromRoster('${ms.memberId}')" class="p-1 rounded-lg text-slate-500 hover:text-rose-400" title="Remove from trip">
                                             <i data-lucide="x" class="w-3.5 h-3.5"></i>
                                         </button>
                                     </div>
                                 ` : ''}
                             </div>
-                            <div class="grid grid-cols-3 gap-2 pt-2 border-t border-slate-800/80 text-xs">
+
+                            <div class="grid grid-cols-3 gap-2 pt-2 border-t border-slate-800/80 text-[11px]">
                                 <div>
-                                    <span class="text-slate-500 block text-[10px]">Collected</span>
-                                    <span class="font-semibold text-slate-200">${formatLKR(ms.collected)}</span>
+                                    <div class="text-slate-500">Collected</div>
+                                    <div class="font-semibold text-white">${formatLKR(ms.collected)}</div>
                                 </div>
                                 <div>
-                                    <span class="text-slate-500 block text-[10px]">Direct Paid</span>
-                                    <span class="font-semibold text-amber-300">${formatLKR(ms.outOfPocket)}</span>
+                                    <div class="text-slate-500">Direct Paid</div>
+                                    <div class="font-semibold text-amber-300">${formatLKR(ms.outOfPocket)}</div>
                                 </div>
                                 <div class="text-right">
-                                    <span class="text-slate-500 block text-[10px]">Net Balance</span>
-                                    <span class="font-bold ${balColor}">${ms.balance >= 0 ? '+' : ''}${formatLKR(ms.balance)}</span>
+                                    <div class="text-slate-500">Net Balance</div>
+                                    <div class="font-semibold ${ms.balance >= -0.5 ? 'text-emerald-400' : 'text-rose-400'}">${ms.balance >= 0 ? '+' : ''}${formatLKR(ms.balance)}</div>
                                 </div>
                             </div>
+
                             ${canEdit ? `
-                                <button onclick="openRecordCollectionModal('${ms.memberId}')" class="w-full py-2 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-500/25 text-xs font-semibold transition-all">
+                                <button onclick="openRecordCollectionModal('${ms.memberId}')" class="w-full py-2 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-500/30 text-xs font-semibold transition-all">
                                     + Collect Money
                                 </button>
                             ` : ''}
                         </div>
-                    `;
-                }).join('');
+                    `).join('');
+                }
             }
 
-            const cols = trip.collections || [];
-            const transfersOut = trip.transfersOut || [];
-            if (cols.length === 0 && transfersOut.length === 0) {
-                colContainer.innerHTML = `<p class="text-sm text-slate-400 text-center py-6">No money collections recorded yet.</p>`;
-            } else {
-                const transferCards = transfersOut.map(tr => `
-                    <div class="glass-card rounded-xl p-3.5 border border-amber-500/30 bg-amber-500/5 flex items-center justify-between gap-3">
-                        <div>
-                            <div class="flex items-center gap-2">
-                                <span class="font-semibold text-amber-200 text-sm">Carried Forward to: ${tr.toTripTitle}</span>
-                                <span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/25">Surplus Transfer</span>
-                            </div>
-                            <p class="text-[11px] text-slate-400 mt-0.5">${tr.date || ''} • Deducted from this trip's leftover pool</p>
-                        </div>
-                        <div class="flex items-center gap-2">
-                            <span class="font-display font-bold text-amber-300 text-sm">-${formatLKR(tr.amount)}</span>
-                            ${canEdit ? `
-                                <button onclick="deleteSurplusTransfer('${tr.id}')" title="Undo Transfer" class="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10">
-                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                                </button>
-                            ` : ''}
-                        </div>
-                    </div>
-                `).join('');
-
-                const colCards = cols.map(c => {
-                    const isPoolOnly = c.memberId === '__POOL_CARRY__';
-                    const mem = isPoolOnly ? { name: 'Previous Trip Leftover Pool' } : getMemberById(c.memberId);
-                    return `
-                        <div class="glass-card rounded-xl p-3.5 border border-slate-800/80 flex items-center justify-between gap-3">
-                            <div>
-                                <div class="flex items-center gap-2">
-                                    <span class="font-semibold text-white text-sm">${mem.name}</span>
-                                    <span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">${c.method || 'Cash'}</span>
+            if (colContainer) {
+                const cols = trip.collections || [];
+                if (cols.length === 0) {
+                    colContainer.innerHTML = `<div class="glass-card rounded-2xl border border-slate-800 p-6 text-center text-slate-400 text-xs">No money collections recorded yet.</div>`;
+                } else {
+                    colContainer.innerHTML = cols.map(c => {
+                        const mem = getMemberById(c.memberId);
+                        const isNegative = Number(c.amount) < 0;
+                        return `
+                            <div class="glass-card rounded-2xl border border-slate-800/80 p-3.5 flex items-center justify-between gap-3">
+                                <div class="min-w-0">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <span class="font-semibold text-white text-xs sm:text-sm">${mem.name}</span>
+                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-800 text-slate-300">${c.method || 'Cash'}</span>
+                                        ${Number(c.deduct) > 0 ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-medium bg-amber-500/15 text-amber-300">+${formatLKR(c.deduct)} Deduct</span>` : ''}
+                                    </div>
+                                    <div class="text-[11px] text-slate-400 mt-0.5">${c.date || ''} ${c.note ? '• ' + c.note : ''}</div>
                                 </div>
-                                <p class="text-[11px] text-slate-400 mt-0.5">${c.date || ''} ${c.note ? '• ' + c.note : ''}</p>
-                            </div>
-                            <div class="flex items-center gap-2">
-                                <span class="font-display font-bold text-emerald-400 text-sm">${formatLKR(c.amount)}</span>
-                                ${canEdit ? `
-                                    ${!isPoolOnly ? `
-                                        <button onclick="openEditCollectionModal('${c.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">
-                                            <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
-                                        </button>
+                                <div class="flex items-center gap-2.5 shrink-0">
+                                    <span class="font-display font-bold text-xs sm:text-sm ${isNegative ? 'text-amber-400' : 'text-emerald-400'}">${formatLKR(c.amount)}</span>
+                                    ${canEdit ? `
+                                        <button onclick="openRecordCollectionModal('${c.memberId}', '${c.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-indigo-300"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                                        <button onclick="deleteCollection('${c.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-400"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
                                     ` : ''}
-                                    <button onclick="deleteCollection('${c.id}')" class="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10">
-                                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                                    </button>
-                                ` : ''}
+                                </div>
                             </div>
-                        </div>
-                    `;
-                }).join('');
-
-                colContainer.innerHTML = transferCards + colCards;
+                        `;
+                    }).join('');
+                }
             }
+            if (window.lucide) lucide.createIcons();
         }
 
         function renderSettlements(trip, metrics) {
-            const tableContainer = document.getElementById('settlement-table-body');
-            const directContainer = document.getElementById('direct-settlements-list');
-            if (!tableContainer || !directContainer) return;
+            const tableBody = document.getElementById('settlement-table-body');
+            const directList = document.getElementById('direct-settlements-list');
             const canEdit = isAdminRole();
 
-            tableContainer.innerHTML = metrics.memberStats.map(ms => {
-                const isSettled = Math.abs(ms.balance) <= 0.5;
-                const isPositive = ms.balance >= 0;
-                return `
-                    <tr class="border-b border-slate-800/60 text-xs sm:text-sm">
-                        <td class="py-3 px-3 font-medium text-white">
-                            ${ms.member.name}
-                            ${ms.absent ? '<span class="ml-1 text-[10px] text-rose-400">(Absent)</span>' : ''}
-                        </td>
-                        <td class="py-3 px-3 text-right text-slate-300">${formatLKR(ms.totalContributed)}</td>
-                        <td class="py-3 px-3 text-right text-slate-400">${formatLKR(ms.share)}</td>
-                        <td class="py-3 px-3 text-right font-bold ${isSettled ? 'text-slate-400' : (isPositive ? 'text-emerald-400' : 'text-rose-400')}">
-                            ${isSettled ? 'Settled ✓' : (isPositive ? `Gets ${formatLKR(ms.balance)}` : `Pays ${formatLKR(Math.abs(ms.balance))}`)}
-                        </td>
-                    </tr>
-                `;
-            }).join('');
-
-            if (metrics.settlements.length === 0 && Math.abs(metrics.poolCashRemaining) <= 0.5) {
-                directContainer.innerHTML = `
-                    <div class="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-xs sm:text-sm text-center">
-                        All accounts are balanced! No pending peer-to-peer or pool transfers.
-                    </div>
-                `;
-            } else if (metrics.settlements.length === 0) {
-                directContainer.innerHTML = `
-                    <div class="p-4 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-300 text-xs sm:text-sm text-center">
-                        Pool cash remaining: <strong>${formatLKR(metrics.poolCashRemaining)}</strong>. No individual member balances pending.
-                    </div>
-                `;
-            } else {
-                const hasPoolSurplus = metrics.poolCashRemaining > 0.5;
-                directContainer.innerHTML = metrics.settlements.map(s => {
-                    const isPoolTarget = s.type === 'pool' || s.toId === 'pool';
-                    const maxPoolPay = Math.min(s.amount, Math.max(0, metrics.poolCashRemaining));
+            if (tableBody) {
+                tableBody.innerHTML = metrics.memberStats.map(ms => {
+                    let statusHtml = `<span class="text-slate-400 font-semibold">Settled ✓</span>`;
+                    if (ms.absent) {
+                        statusHtml = `<span class="text-slate-500">Absent</span>`;
+                    } else if (ms.balance > 0.5) {
+                        statusHtml = `<span class="text-emerald-400 font-bold">Gets ${formatLKR(ms.balance)}</span>`;
+                    } else if (ms.balance < -0.5) {
+                        statusHtml = `<span class="text-rose-400 font-bold">Pays ${formatLKR(Math.abs(ms.balance))}</span>`;
+                    }
                     return `
-                    <div class="p-3.5 rounded-xl bg-slate-900/90 border ${isPoolTarget ? 'border-emerald-500/30' : 'border-indigo-500/30'} flex flex-wrap items-center justify-between gap-3">
-                        <div class="flex items-center gap-2 text-xs sm:text-sm">
-                            <span class="font-bold text-rose-300">${s.from}</span>
-                            <i data-lucide="arrow-right" class="w-4 h-4 text-slate-500"></i>
-                            <span class="font-bold ${isPoolTarget ? 'text-indigo-300' : 'text-emerald-300'}">${s.to}</span>
-                            ${isPoolTarget ? '<span class="text-[10px] px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/25">Pool Balance</span>' : ''}
-                        </div>
-                        <div class="flex flex-wrap items-center gap-2 ml-auto">
-                            <span class="font-display font-bold text-white text-sm sm:text-base mr-1">${formatLKR(s.amount)}</span>
-                            ${canEdit && hasPoolSurplus && !isPoolTarget ? `
-                                <button type="button" onclick="reimburseFromPool('${s.toId}', ${Number(maxPoolPay.toFixed(2))})" title="Pay ${s.to} using leftover Pool cash" class="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30 text-xs font-semibold flex items-center gap-1.5 transition-all">
-                                    <i data-lucide="wallet" class="w-3.5 h-3.5"></i>
-                                    <span>Pay from Pool (${formatLKR(maxPoolPay)})</span>
-                                </button>
-                            ` : ''}
-                            ${canEdit ? `
-                                <button type="button" onclick="recordDirectSettlement('${s.fromId}', '${s.toId}', ${Number(s.amount.toFixed(2))})" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow-lg shadow-emerald-500/20 transition-all">
-                                    <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i>
-                                    <span>Mark Paid</span>
-                                </button>
-                            ` : ''}
-                        </div>
-                    </div>
-                `;
+                        <tr class="border-b border-slate-800/60 text-xs sm:text-sm hover:bg-slate-900/40">
+                            <td class="py-3 px-3 font-medium text-white">${ms.name}</td>
+                            <td class="py-3 px-3 text-right text-slate-300">${formatLKR(ms.totalPaid)}</td>
+                            <td class="py-3 px-3 text-right text-slate-300">${formatLKR(ms.fairShare)}</td>
+                            <td class="py-3 px-3 text-right">${statusHtml}</td>
+                        </tr>
+                    `;
                 }).join('');
             }
+
+            if (directList) {
+                if (metrics.settlements.length === 0) {
+                    if (metrics.poolCashRemaining > 0.5) {
+                        directList.innerHTML = `
+                            <div class="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs sm:text-sm font-medium text-center">
+                                Pool cash remaining: <strong>${formatLKR(metrics.poolCashRemaining)}</strong>. No individual member balances pending.
+                            </div>
+                        `;
+                    } else {
+                        directList.innerHTML = `
+                            <div class="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs sm:text-sm font-medium text-center">
+                                All accounts are balanced! No pending peer-to-peer transfers.
+                            </div>
+                        `;
+                    }
+                } else {
+                    directList.innerHTML = metrics.settlements.map(s => {
+                        const canReimburseFromPool = !s.isPoolPayment && metrics.poolCashRemaining >= s.amount - 0.5;
+                        return `
+                            <div class="glass-card rounded-2xl border border-slate-800/80 p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3">
+                                <div class="flex items-center gap-2 text-xs sm:text-sm font-semibold">
+                                    <span class="text-rose-300">${s.fromName}</span>
+                                    <i data-lucide="arrow-right" class="w-4 h-4 text-slate-500"></i>
+                                    <span class="text-emerald-300">${s.toName}</span>
+                                </div>
+                                <div class="flex items-center gap-2.5">
+                                    <span class="font-display font-bold text-white text-sm sm:text-base">${formatLKR(s.amount)}</span>
+                                    ${canEdit ? `
+                                        ${canReimburseFromPool ? `
+                                            <button onclick="reimburseFromPool('${s.toId}', ${s.amount})" class="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30 text-xs font-semibold transition-all">
+                                                Pay from Pool
+                                            </button>
+                                        ` : ''}
+                                        <button onclick="markSettlementPaid('${s.fromId}', '${s.toId}', ${s.amount}, ${s.isPoolPayment})" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-md transition-all">
+                                            Mark Paid
+                                        </button>
+                                    ` : ''}
+                                </div>
+                            </div>
+                        `;
+                    }).join('');
+                }
+            }
+            if (window.lucide) lucide.createIcons();
         }
 
         function renderDirectory() {
-            const container = document.getElementById('directory-grid');
-            if (!container) return;
-            const search = (document.getElementById('directory-search')?.value || '').toLowerCase();
+            const grid = document.getElementById('directory-grid');
+            if (!grid) return;
+            const query = (document.getElementById('directory-search')?.value || '').toLowerCase();
             const canEdit = isAdminRole();
+
             const filtered = state.directory.filter(m =>
-                m.name.toLowerCase().includes(search) ||
-                (m.nickname || '').toLowerCase().includes(search) ||
-                (m.nic || '').toLowerCase().includes(search) ||
-                (m.phone || '').toLowerCase().includes(search)
+                (m.name || '').toLowerCase().includes(query) ||
+                (m.nickname || '').toLowerCase().includes(query) ||
+                (m.nic || '').toLowerCase().includes(query) ||
+                (m.phone || '').toLowerCase().includes(query)
             );
 
-            container.innerHTML = filtered.map(m => {
-                // Backward compatibility if NIC was previously stored in phone field
-                const isOldNic = !m.nic && m.phone && /[vVxX]$/.test(m.phone.trim());
-                const displayNic = m.nic || (isOldNic ? m.phone : '');
-                const displayPhone = isOldNic ? '' : (m.phone || '');
+            if (filtered.length === 0) {
+                grid.innerHTML = `<div class="col-span-full glass-card rounded-2xl border border-slate-800 p-8 text-center text-slate-400 text-xs">No friends match your search.</div>`;
+                return;
+            }
 
+            grid.innerHTML = filtered.map(m => {
+                const nicDisplay = m.nic || (m.phone && /[vVxX]$/.test(m.phone.trim()) ? m.phone : '');
+                const phoneDisplay = m.phone && !/[vVxX]$/.test(m.phone.trim()) ? m.phone : '';
                 return `
-                <div class="glass-card rounded-2xl p-4 border border-slate-800/80 flex items-center justify-between gap-3">
-                    <div class="flex items-center gap-3 min-w-0">
-                        <div class="w-10 h-10 rounded-xl bg-gradient-to-br ${m.color || 'from-indigo-500 to-violet-600'} flex items-center justify-center font-bold text-white text-sm shrink-0">
-                            ${m.name.substring(0, 2).toUpperCase()}
-                        </div>
-                        <div class="min-w-0 space-y-0.5">
-                            <h4 class="font-semibold text-white text-sm truncate">${m.name}</h4>
-                            <p class="text-xs text-slate-400 truncate">${m.nickname || 'Crew Member'}</p>
-                            <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
-                                ${displayNic ? `<span class="text-[10px] px-2 py-0.5 rounded-md bg-slate-800/90 text-slate-300 border border-slate-700/80">NIC: ${displayNic}</span>` : ''}
-                                ${displayPhone ? `<a href="tel:${displayPhone}" class="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-300 border border-emerald-500/25 hover:bg-emerald-500/20"><i data-lucide="phone" class="w-2.5 h-2.5"></i>${displayPhone}</a>` : ''}
+                    <div class="glass-card rounded-2xl border border-slate-800/80 p-4 flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <div class="w-10 h-10 rounded-xl bg-gradient-to-br ${m.color || 'from-indigo-500 to-violet-600'} flex items-center justify-center font-display font-bold text-xs text-white shrink-0">
+                                ${getInitials(m.name)}
+                            </div>
+                            <div class="min-w-0">
+                                <h4 class="font-semibold text-white text-sm truncate">${m.name}</h4>
+                                <p class="text-xs text-slate-400 truncate">${m.nickname || 'Crew Member'}</p>
+                                <div class="flex flex-wrap items-center gap-1.5 mt-1">
+                                    ${nicDisplay ? `<span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 text-[10px] font-mono">NIC: ${nicDisplay}</span>` : ''}
+                                    ${phoneDisplay ? `<a href="tel:${phoneDisplay}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 text-[10px] font-mono hover:bg-emerald-500/25"><i data-lucide="phone" class="w-2.5 h-2.5"></i>${phoneDisplay}</a>` : ''}
+                                </div>
                             </div>
                         </div>
-                    </div>
-                    <div class="flex items-center gap-1 shrink-0">
                         ${canEdit ? `
-                            <button onclick="openDirectoryMemberModal('${m.id}')" class="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">
-                                <i data-lucide="pencil" class="w-4 h-4"></i>
-                            </button>
-                            <button onclick="deleteDirectoryMember('${m.id}')" class="p-2 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10">
-                                <i data-lucide="trash-2" class="w-4 h-4"></i>
-                            </button>
+                            <div class="flex items-center gap-1 shrink-0">
+                                <button onclick="openDirectoryMemberModal('${m.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-indigo-300 hover:bg-slate-800" title="Edit">
+                                    <i data-lucide="pencil" class="w-4 h-4"></i>
+                                </button>
+                                <button onclick="deleteDirectoryMember('${m.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-slate-800" title="Delete">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            </div>
                         ` : ''}
                     </div>
-                </div>
-            `;
+                `;
             }).join('');
             if (window.lucide) lucide.createIcons();
         }
 
-        function renderAll() {
-            const trip = getActiveTrip();
-            if (!trip) {
-                const kpiGrid = document.getElementById('kpi-grid');
-                if (kpiGrid) {
-                    kpiGrid.innerHTML = `
-                        <div class="col-span-full glass-card rounded-2xl p-8 border border-slate-800/80 flex flex-col items-center justify-center gap-3 text-center">
-                            <div class="w-8 h-8 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin"></div>
-                            <p class="text-xs sm:text-sm text-slate-400 font-medium">Loading your live trips from Firebase Cloud...</p>
-                        </div>
-                    `;
-                }
-                if (window.lucide) lucide.createIcons();
-                return;
-            }
-            const metrics = calculateTripMetrics(trip);
-
-            renderTripSwitcher();
-            renderKPIs(trip, metrics);
-            renderExpenses();
-            renderCrewAndCollections(trip, metrics);
-            renderSettlements(trip, metrics);
-            renderDirectory();
-
-            const paidBySelect = document.getElementById('exp-paid-by');
-            if (paidBySelect) {
-                const rosterOptions = (trip.roster || []).map(r => {
-                    const m = getMemberById(r.memberId);
-                    return `<option value="${m.id}">Out of Pocket: ${m.name}</option>`;
-                }).join('');
-                paidBySelect.innerHTML = `<option value="pool">Collected Pool (එකතු කළ මුදලින්)</option>${rosterOptions}`;
-            }
-
+        // ==========================================
+        // NAVIGATION, MODALS & CRUD HANDLERS
+        // ==========================================
+        function switchTab(tabName) {
+            state.activeTab = tabName;
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                const isActive = btn.dataset.tab === tabName;
+                btn.className = isActive
+                    ? 'tab-btn flex-1 min-w-[115px] py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-600 text-white shadow-lg shadow-indigo-500/25 transition-all flex items-center justify-center gap-2'
+                    : 'tab-btn flex-1 min-w-[115px] py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold text-slate-400 hover:text-white transition-all flex items-center justify-center gap-2';
+            });
+            document.querySelectorAll('.tab-panel').forEach(panel => {
+                panel.classList.toggle('hidden', panel.id !== `panel-${tabName}`);
+            });
             if (window.lucide) lucide.createIcons();
         }
 
-        function openModal(modalId) {
-            const modal = document.getElementById(modalId);
+        function openModal(id) {
+            const modal = document.getElementById(id);
             if (!modal) return;
-            if (modalId === 'new-trip-modal') {
-                activeCalendarTarget = 'create';
-                initRangeCalendar();
-            } else if (modalId === 'edit-trip-modal') {
-                activeCalendarTarget = 'edit';
-                initEditTripCalendar();
+            if (id === 'add-expense-modal') {
+                populateExpensePayerSelect();
+            } else if (id === 'new-trip-modal') {
+                state.calMode = 'create';
+                const today = new Date();
+                state.calYear = today.getFullYear();
+                state.calMonth = today.getMonth();
+                const iso = today.toISOString().split('T')[0];
+                state.calStart = iso;
+                state.calEnd = iso;
+                renderRangeCalendar();
             }
             modal.classList.remove('hidden');
             modal.classList.add('flex');
             if (window.lucide) lucide.createIcons();
         }
 
-        function closeModal(modalId) {
-            const modal = document.getElementById(modalId);
+        function closeModal(id) {
+            const modal = document.getElementById(id);
             if (!modal) return;
             modal.classList.add('hidden');
             modal.classList.remove('flex');
-            if (modalId === 'new-trip-modal' || modalId === 'edit-trip-modal') {
-                activeCalendarTarget = 'create';
-            }
         }
 
-        let calViewYear = 2026;
-        let calViewMonth = 11; // 0-indexed: 11 = December
-        let rangeStartStr = '';
-        let rangeEndStr = '';
-        let pickingEndDate = false;
-        let activeCalendarTarget = 'create'; // 'create' | 'edit'
-
-        function toDateStr(year, monthIndex, day) {
-            const m = String(monthIndex + 1).padStart(2, '0');
-            const d = String(day).padStart(2, '0');
-            return `${year}-${m}-${d}`;
-        }
-
-        function parseDateStr(dateStr) {
-            const [y, m, d] = (dateStr || '').split('-').map(Number);
-            if (!y || !m || !d) return null;
-            return new Date(y, m - 1, d);
-        }
-
-        function parseExistingTripRange(trip) {
-            const now = new Date();
-            const fallbackStart = toDateStr(now.getFullYear(), now.getMonth(), now.getDate());
-            const nextDay = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-            const fallbackEnd = toDateStr(nextDay.getFullYear(), nextDay.getMonth(), nextDay.getDate());
-
-            if (trip.startDate) {
-                return {
-                    start: trip.startDate,
-                    end: trip.endDate || trip.startDate
-                };
-            }
-
-            const raw = (trip.date || '').trim();
-            if (raw.includes(' to ')) {
-                const [s, e] = raw.split(' to ').map(x => x.trim());
-                if (parseDateStr(s) && parseDateStr(e)) return { start: s, end: e };
-            }
-            if (parseDateStr(raw)) {
-                return { start: raw, end: raw };
-            }
-            return { start: fallbackStart, end: fallbackEnd };
-        }
-
-        function initRangeCalendar() {
-            const now = new Date();
-            const defaultStart = toDateStr(now.getFullYear(), now.getMonth(), now.getDate());
-            const nextDay = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-            const defaultEnd = toDateStr(nextDay.getFullYear(), nextDay.getMonth(), nextDay.getDate());
-
-            rangeStartStr = defaultStart;
-            rangeEndStr = defaultEnd;
-            pickingEndDate = false;
-            calViewYear = now.getFullYear();
-            calViewMonth = now.getMonth();
-
-            syncRangeInputsAndSummary();
-            renderRangeCalendar();
-        }
-
-        function initEditTripCalendar() {
+        function populateExpensePayerSelect() {
+            const select = document.getElementById('exp-paid-by');
             const trip = getActiveTrip();
-            if (!trip) return;
-            const titleInput = document.getElementById('edit-trip-title');
-            if (titleInput) titleInput.value = trip.title || '';
-
-            const parsed = parseExistingTripRange(trip);
-            rangeStartStr = parsed.start;
-            rangeEndStr = parsed.end;
-            pickingEndDate = false;
-
-            const startObj = parseDateStr(rangeStartStr) || new Date();
-            calViewYear = startObj.getFullYear();
-            calViewMonth = startObj.getMonth();
-
-            syncRangeInputsAndSummary();
-            renderRangeCalendar();
+            if (!select) return;
+            const rosterIds = trip ? (trip.roster || []).map(r => r.memberId) : [];
+            const members = state.directory.filter(m => rosterIds.includes(m.id) && m.id !== 'mem_crew_pool');
+            select.innerHTML = `<option value="pool">Collected Pool (එකතු කළ මුදලින්)</option>` +
+                members.map(m => `<option value="${m.id}">${m.name} (Out-of-Pocket)</option>`).join('');
         }
 
-        function openEditTripModal() {
-            if (!isAdminRole()) return;
-            openModal('edit-trip-modal');
-        }
-
-        function shiftCalendarMonth(delta) {
-            calViewMonth += delta;
-            if (calViewMonth < 0) {
-                calViewMonth = 11;
-                calViewYear -= 1;
-            } else if (calViewMonth > 11) {
-                calViewMonth = 0;
-                calViewYear += 1;
-            }
-            renderRangeCalendar();
-        }
-
-        function selectCalendarDate(dateStr) {
-            if (!pickingEndDate) {
-                rangeStartStr = dateStr;
-                rangeEndStr = dateStr;
-                pickingEndDate = true;
-            } else {
-                if (dateStr < rangeStartStr) {
-                    rangeEndStr = rangeStartStr;
-                    rangeStartStr = dateStr;
-                } else {
-                    rangeEndStr = dateStr;
-                }
-                pickingEndDate = false;
-            }
-            syncRangeInputsAndSummary();
-            renderRangeCalendar();
-        }
-
-        function syncRangeInputsAndSummary() {
-            const isEdit = activeCalendarTarget === 'edit';
-            const startHidden = document.getElementById(isEdit ? 'edit-trip-start-date' : 'trip-start-date');
-            const endHidden = document.getElementById(isEdit ? 'edit-trip-end-date' : 'trip-end-date');
-            const startDisp = document.getElementById(isEdit ? 'edit-range-start-display' : 'range-start-display');
-            const endDisp = document.getElementById(isEdit ? 'edit-range-end-display' : 'range-end-display');
-            const badgeEl = document.getElementById(isEdit ? 'edit-range-nights-badge' : 'range-nights-badge');
-
-            if (startHidden) startHidden.value = rangeStartStr;
-            if (endHidden) endHidden.value = rangeEndStr;
-            if (startDisp) startDisp.textContent = rangeStartStr;
-            if (endDisp) endDisp.textContent = rangeEndStr;
-
-            if (badgeEl) {
-                const d1 = parseDateStr(rangeStartStr);
-                const d2 = parseDateStr(rangeEndStr);
-                if (d1 && d2) {
-                    const diffDays = Math.round((d2 - d1) / (1000 * 60 * 60 * 24)) + 1;
-                    badgeEl.textContent = diffDays <= 1 ? '1 Day' : `${diffDays} Days`;
-                }
-            }
-        }
-
-        function renderRangeCalendar() {
-            const isEdit = activeCalendarTarget === 'edit';
-            const labelEl = document.getElementById(isEdit ? 'edit-cal-month-label' : 'cal-month-label');
-            const gridEl = document.getElementById(isEdit ? 'edit-cal-days-grid' : 'cal-days-grid');
-            if (!labelEl || !gridEl) return;
-
-            const monthNames = [
-                'January', 'February', 'March', 'April', 'May', 'June',
-                'July', 'August', 'September', 'October', 'November', 'December'
-            ];
-            labelEl.textContent = `${monthNames[calViewMonth]} ${calViewYear}`;
-
-            const firstDayOfMonth = new Date(calViewYear, calViewMonth, 1);
-            // Convert JS Sunday=0 to Monday=0
-            const startOffset = (firstDayOfMonth.getDay() + 6) % 7;
-            const daysInMonth = new Date(calViewYear, calViewMonth + 1, 0).getDate();
-            const prevMonthDays = new Date(calViewYear, calViewMonth, 0).getDate();
-
-            const cells = [];
-
-            // Leading days from previous month
-            for (let i = startOffset - 1; i >= 0; i--) {
-                const dayNum = prevMonthDays - i;
-                cells.push(`
-                    <div class="py-2 rounded-lg text-xs text-slate-600 select-none">${dayNum}</div>
-                `);
-            }
-
-            // Current month days
-            for (let day = 1; day <= daysInMonth; day++) {
-                const dateStr = toDateStr(calViewYear, calViewMonth, day);
-                const isStart = dateStr === rangeStartStr;
-                const isEnd = dateStr === rangeEndStr;
-                const isInRange = rangeStartStr && rangeEndStr && dateStr > rangeStartStr && dateStr < rangeEndStr;
-
-                let cellClass = 'text-slate-200 hover:bg-slate-800 border border-transparent';
-                if (isStart || isEnd) {
-                    cellClass = 'bg-indigo-600 text-white font-bold shadow-md shadow-indigo-500/30 border border-indigo-400';
-                } else if (isInRange) {
-                    cellClass = 'bg-indigo-500/20 text-indigo-200 font-semibold border border-indigo-500/25';
-                }
-
-                cells.push(`
-                    <button type="button" onclick="selectCalendarDate('${dateStr}')" class="py-2 rounded-lg text-xs transition-all ${cellClass}">
-                        ${day}
-                    </button>
-                `);
-            }
-
-            // Trailing days to keep grid neat
-            const totalCells = startOffset + daysInMonth;
-            const trailingCount = (7 - (totalCells % 7)) % 7;
-            for (let t = 1; t <= trailingCount; t++) {
-                cells.push(`
-                    <div class="py-2 rounded-lg text-xs text-slate-600 select-none">${t}</div>
-                `);
-            }
-
-            gridEl.innerHTML = cells.join('');
-        }
-
-        function formatTripDateRange(startDate, endDate) {
-            if (!startDate && !endDate) return new Date().toISOString().split('T')[0];
-            if (!endDate || startDate === endDate) return startDate;
-            return `${startDate} to ${endDate}`;
-        }
-
-        function handleCreateTrip(e) {
-            e.preventDefault();
-            if (!isAdminRole()) return;
-            const title = document.getElementById('trip-title').value.trim();
-            const startDate = document.getElementById('trip-start-date').value.trim() || rangeStartStr;
-            const endDate = document.getElementById('trip-end-date').value.trim() || rangeEndStr || startDate;
-
-            if (!title) return;
-
-            const formattedDate = formatTripDateRange(startDate, endDate);
-
-            const newTrip = {
-                id: 'trip_' + Date.now(),
-                title,
-                startDate,
-                endDate,
-                date: formattedDate,
-                order: 0,
-                roster: [],
-                collections: [],
-                expenses: []
-            };
-
-            state.trips.unshift(newTrip);
-            state.activeTripId = newTrip.id;
-            saveTripToFirestore(newTrip);
-            renderAll();
-            closeModal('new-trip-modal');
-            e.target.reset();
-            switchTab('trip-crew');
-            showToast(`Created "${title}" (${formattedDate})! Now select trip members.`);
-        }
-
-        function handleUpdateTrip(e) {
+        async function handleAddExpense(e) {
             e.preventDefault();
             if (!isAdminRole()) return;
             const trip = getActiveTrip();
             if (!trip) return;
-
-            const newTitle = document.getElementById('edit-trip-title').value.trim();
-            const startDate = document.getElementById('edit-trip-start-date').value.trim() || rangeStartStr;
-            const endDate = document.getElementById('edit-trip-end-date').value.trim() || rangeEndStr || startDate;
-
-            if (!newTitle) return;
-
-            const formattedDate = formatTripDateRange(startDate, endDate);
-            trip.title = newTitle;
-            trip.startDate = startDate;
-            trip.endDate = endDate;
-            trip.date = formattedDate;
-
-            saveTripToFirestore(trip);
-            renderAll();
-            closeModal('edit-trip-modal');
-            showToast(`Updated "${newTitle}" (${formattedDate})`);
-        }
-
-        function openSelectRosterModal() {
-            if (!isAdminRole()) return;
-            const trip = getActiveTrip();
-            const activeIds = new Set((trip.roster || []).map(r => r.memberId));
-            const listEl = document.getElementById('roster-checklist');
-            if (listEl) {
-                listEl.innerHTML = state.directory.map(m => `
-                    <label class="flex items-center justify-between p-3 rounded-xl bg-slate-900/80 border border-slate-800 hover:border-indigo-500/40 cursor-pointer">
-                        <div class="flex items-center gap-3">
-                            <input type="checkbox" value="${m.id}" class="roster-checkbox w-4 h-4 rounded accent-indigo-600" ${activeIds.has(m.id) ? 'checked' : ''}>
-                            <span class="text-sm font-medium text-white">${m.name}</span>
-                        </div>
-                        <span class="text-xs text-slate-500">${m.nickname || ''}</span>
-                    </label>
-                `).join('');
-            }
-            openModal('select-roster-modal');
-        }
-
-        function openRecordCollectionModal(preselectedMemberId = '') {
-            if (!isAdminRole()) return;
-            const trip = getActiveTrip();
-            document.getElementById('edit-collection-id').value = '';
-            document.getElementById('collection-modal-title').textContent = 'Record Money Collection';
-            const select = document.getElementById('col-member-id');
-            select.innerHTML = (trip.roster || []).map(r => {
-                const m = getMemberById(r.memberId);
-                return `<option value="${m.id}" ${m.id === preselectedMemberId ? 'selected' : ''}>${m.name}</option>`;
-            }).join('');
-            document.getElementById('col-amount').value = '';
-            document.getElementById('col-deduct').value = '0';
-            document.getElementById('col-date').value = new Date().toISOString().split('T')[0];
-            document.getElementById('col-note').value = '';
-            openModal('collection-modal');
-        }
-
-        function openEditCollectionModal(colId) {
-            if (!isAdminRole()) return;
-            const trip = getActiveTrip();
-            const col = (trip.collections || []).find(c => c.id === colId);
-            if (!col) return;
-            openRecordCollectionModal(col.memberId);
-            document.getElementById('edit-collection-id').value = col.id;
-            document.getElementById('collection-modal-title').textContent = 'Edit Collection Record';
-            document.getElementById('col-amount').value = col.amount;
-            document.getElementById('col-deduct').value = col.deduct || 0;
-            document.getElementById('col-method').value = col.method || 'Cash';
-            document.getElementById('col-date').value = col.date || '';
-            document.getElementById('col-note').value = col.note || '';
-        }
-
-        function openDirectoryMemberModal(memberId = '') {
-            if (!isAdminRole()) return;
-            document.getElementById('edit-dir-member-id').value = memberId;
-            if (memberId) {
-                const m = getMemberById(memberId);
-                const isOldNic = !m.nic && m.phone && /[vVxX]$/.test(m.phone.trim());
-                document.getElementById('dir-modal-title').textContent = 'Edit Crew Member';
-                document.getElementById('dir-name').value = m.name;
-                document.getElementById('dir-nickname').value = m.nickname || '';
-                document.getElementById('dir-nic').value = m.nic || (isOldNic ? m.phone : '');
-                document.getElementById('dir-phone').value = isOldNic ? '' : (m.phone || '');
-            } else {
-                document.getElementById('dir-modal-title').textContent = 'Add New Crew Member';
-                document.getElementById('dir-name').value = '';
-                document.getElementById('dir-nickname').value = '';
-                document.getElementById('dir-nic').value = '';
-                document.getElementById('dir-phone').value = '';
-            }
-            openModal('directory-member-modal');
-        }
-
-        function showToast(message) {
-            const toast = document.getElementById('toast-notification');
-            const msgEl = document.getElementById('toast-message');
-            if (!toast || !msgEl) return;
-            msgEl.textContent = message;
-            toast.classList.remove('translate-y-24', 'opacity-0');
-            setTimeout(() => {
-                toast.classList.add('translate-y-24', 'opacity-0');
-            }, 3000);
-        }
-
-        function copyWhatsAppSummary() {
-            const trip = getActiveTrip();
-            const metrics = calculateTripMetrics(trip);
-
-            let text = `*🧾 ${trip.title.toUpperCase()} - BUDGET SUMMARY*\n`;
-            text += `📅 Date: ${trip.date || 'N/A'}\n`;
-            text += `━━━━━━━━━━━━━━━━━━━━\n`;
-            text += `💰 *Total Expenses:* ${formatLKR(metrics.totalExpenses)}\n`;
-            text += `📥 *Total Collected:* ${formatLKR(metrics.totalCollected)}\n`;
-            text += `👥 *Per Head (${metrics.activeCount} pax):* ${formatLKR(metrics.perHeadShare)}\n\n`;
-
-            text += `*📊 MEMBER BALANCES:*\n`;
-            metrics.memberStats.forEach(ms => {
-                if (ms.absent) {
-                    text += `• ${ms.member.name}: Absent\n`;
-                } else {
-                    const status = ms.balance >= 0
-                        ? `Gets +${formatLKR(ms.balance)}`
-                        : `Pays -${formatLKR(Math.abs(ms.balance))}`;
-                    text += `• ${ms.member.name}: Paid ${formatLKR(ms.totalContributed)} (${status})\n`;
-                }
-            });
-
-            if (metrics.settlements.length > 0) {
-                text += `\n*💸 WHO PAYS WHOM:*\n`;
-                metrics.settlements.forEach(s => {
-                    text += `👉 *${s.from}* ➡️ *${s.to}*: ${formatLKR(s.amount)}\n`;
-                });
-            }
-
-            const textarea = document.createElement('textarea');
-            textarea.value = text;
-            document.body.appendChild(textarea);
-            textarea.select();
-            document.execCommand('copy');
-            document.body.removeChild(textarea);
-
-            showToast('WhatsApp Summary copied to clipboard!');
-        }
-
-        function formatMemberWhatsAppLine(m, index = null) {
-            const isOldNic = !m.nic && m.phone && /[vVxX]$/.test(m.phone.trim());
-            const displayNic = m.nic || (isOldNic ? m.phone : '');
-            const displayPhone = isOldNic ? '' : (m.phone || '');
-
-            const prefix = index !== null ? `${index + 1}. ` : '';
-            let line = `${prefix}*${m.name}*`;
-            if (m.nickname) line += ` (${m.nickname})`;
-            if (displayNic) line += `\n   🪪 NIC: \`${displayNic}\``;
-            if (displayPhone) line += `\n   📞 Phone: ${displayPhone}`;
-            if (!displayNic && !displayPhone) line += `\n   ℹ️ No NIC / Phone saved`;
-            return line;
-        }
-
-        function copySingleMemberWhatsApp(memberId) {
-            const m = getMemberById(memberId);
-            if (!m) return;
-        }
-
-        function copyAllMembersWhatsApp() {
-            const search = (document.getElementById('directory-search')?.value || '').toLowerCase();
-            const list = state.directory.filter(m =>
-                m.name.toLowerCase().includes(search) ||
-                (m.nickname || '').toLowerCase().includes(search) ||
-                (m.nic || '').toLowerCase().includes(search) ||
-                (m.phone || '').toLowerCase().includes(search)
-            );
-
-            if (list.length === 0) {
-                showToast('No members found to copy!');
-                return;
-            }
-
-            let text = `*👥 CAMPUS සෙට් එක - CREW DIRECTORY (${list.length})*\n`;
-            text += `━━━━━━━━━━━━━━━━━━━━\n\n`;
-            text += list.map((m, idx) => formatMemberWhatsAppLine(m, idx)).join('\n\n');
-
-            const textarea = document.createElement('textarea');
-            textarea.value = text;
-            document.body.appendChild(textarea);
-            textarea.select();
-            document.execCommand('copy');
-            document.body.removeChild(textarea);
-
-            showToast(`Copied ${list.length} members' details for WhatsApp!`);
-        }
-
-        function selectTrip(tripId) {
-            state.activeTripId = tripId;
-            localStorage.setItem('campus_ledger_active_trip', tripId);
-            closeTripDropdown();
-            renderAll();
-        }
-
-        function confirmDeleteTrip() {
-            if (!isAdminRole()) return;
-            const trip = getActiveTrip();
-            if (!trip) return;
-            if (state.trips.length <= 1) {
-                showToast('At least one trip must remain!');
-                return;
-            }
-            document.getElementById('confirm-modal-title').textContent = `Delete "${trip.title}"?`;
-            document.getElementById('confirm-modal-desc').textContent = 'This will permanently delete this trip and all its expenses & collections from the cloud.';
-            const yesBtn = document.getElementById('confirm-yes-btn');
-            yesBtn.className = 'flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold';
-            yesBtn.textContent = 'Yes, Delete';
-            yesBtn.onclick = async () => {
-                const delId = trip.id;
-                const delTitle = trip.title;
-                state.trips = state.trips.filter(t => t.id !== delId);
-                state.activeTripId = state.trips[0].id;
-                await deleteTripFromFirestore(delId);
-                renderAll();
-                closeModal('confirm-modal');
-                showToast(`Deleted "${delTitle}"`);
-            };
-            openModal('confirm-modal');
-        }
-
-        function handleAddExpense(e) {
-            e.preventDefault();
-            if (!isAdminRole()) return;
-            const trip = getActiveTrip();
             const title = document.getElementById('exp-title').value.trim();
-            const amount = parseFloat(document.getElementById('exp-amount').value) || 0;
+            const amount = parseFloat(document.getElementById('exp-amount').value);
             const category = document.getElementById('exp-category').value;
-            const paidBy = document.getElementById('exp-paid-by').value || 'pool';
+            const paidBy = document.getElementById('exp-paid-by').value;
             const note = document.getElementById('exp-note').value.trim();
-
-            if (!title || amount <= 0) return;
+            if (!title || isNaN(amount) || amount <= 0) return;
 
             trip.expenses = trip.expenses || [];
             trip.expenses.unshift({
@@ -2602,110 +2128,329 @@
                 paidBy,
                 note
             });
-
-            saveTripToFirestore(trip);
-            renderAll();
-            closeModal('add-expense-modal');
+            await saveTripToFirestore(trip);
             e.target.reset();
-            showToast(`Added "${title}" (${formatLKR(amount)})`);
+            closeModal('add-expense-modal');
+            renderAll();
+            showToast('Expense added!');
         }
 
-        function deleteExpense(expId) {
+        async function deleteExpense(expId) {
             if (!isAdminRole()) return;
             const trip = getActiveTrip();
-            trip.expenses = trip.expenses.filter(e => e.id !== expId);
-            saveTripToFirestore(trip);
+            if (!trip) return;
+            trip.expenses = (trip.expenses || []).filter(e => e.id !== expId);
+            await saveTripToFirestore(trip);
             renderAll();
-            showToast('Expense removed');
+            showToast('Expense deleted');
         }
 
-        function handleQuickAddMemberToRoster(e) {
+        // ==========================================
+        // CALENDAR RANGE PICKER (CREATE & EDIT TRIP)
+        // ==========================================
+        function renderRangeCalendar() {
+            const isEdit = state.calMode === 'edit';
+            const monthLabel = document.getElementById(isEdit ? 'edit-cal-month-label' : 'cal-month-label');
+            const grid = document.getElementById(isEdit ? 'edit-cal-days-grid' : 'cal-days-grid');
+            const startDisp = document.getElementById(isEdit ? 'edit-range-start-display' : 'range-start-display');
+            const endDisp = document.getElementById(isEdit ? 'edit-range-end-display' : 'range-end-display');
+            const badge = document.getElementById(isEdit ? 'edit-range-nights-badge' : 'range-nights-badge');
+            const startInput = document.getElementById(isEdit ? 'edit-trip-start-date' : 'trip-start-date');
+            const endInput = document.getElementById(isEdit ? 'edit-trip-end-date' : 'trip-end-date');
+
+            if (!grid || !monthLabel) return;
+
+            const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+            monthLabel.textContent = `${monthNames[state.calMonth]} ${state.calYear}`;
+
+            if (startDisp) startDisp.textContent = state.calStart || 'Select Start';
+            if (endDisp) endDisp.textContent = state.calEnd || state.calStart || 'Select End';
+            if (startInput) startInput.value = state.calStart || '';
+            if (endInput) endInput.value = state.calEnd || state.calStart || '';
+
+            if (badge && state.calStart) {
+                const d1 = new Date(state.calStart);
+                const d2 = new Date(state.calEnd || state.calStart);
+                const days = Math.round(Math.abs(d2 - d1) / (1000 * 60 * 60 * 24)) + 1;
+                badge.textContent = `${days} ${days === 1 ? 'Day' : 'Days'}`;
+            }
+
+            const firstDay = new Date(state.calYear, state.calMonth, 1).getDay();
+            const startOffset = firstDay === 0 ? 6 : firstDay - 1;
+            const daysInMonth = new Date(state.calYear, state.calMonth + 1, 0).getDate();
+
+            let cellsHtml = '';
+            for (let b = 0; b < startOffset; b++) {
+                cellsHtml += `<div></div>`;
+            }
+
+            for (let d = 1; d <= daysInMonth; d++) {
+                const iso = `${state.calYear}-${String(state.calMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+                const isStart = iso === state.calStart;
+                const isEnd = iso === (state.calEnd || state.calStart);
+                const inRange = state.calStart && state.calEnd && iso > state.calStart && iso < state.calEnd;
+
+                let cls = 'py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ';
+                if (isStart || isEnd) {
+                    cls += 'bg-indigo-600 text-white shadow-md shadow-indigo-500/30';
+                } else if (inRange) {
+                    cls += 'bg-indigo-500/25 text-indigo-200 border border-indigo-500/30';
+                } else {
+                    cls += 'text-slate-300 hover:bg-slate-800';
+                }
+
+                cellsHtml += `<button type="button" onclick="selectCalendarDate('${iso}')" class="${cls}">${d}</button>`;
+            }
+            grid.innerHTML = cellsHtml;
+        }
+
+        function shiftCalendarMonth(delta) {
+            state.calMonth += delta;
+            if (state.calMonth < 0) {
+                state.calMonth = 11;
+                state.calYear--;
+            } else if (state.calMonth > 11) {
+                state.calMonth = 0;
+                state.calYear++;
+            }
+            renderRangeCalendar();
+        }
+
+        function selectCalendarDate(iso) {
+            if (!state.calStart || (state.calStart && state.calEnd)) {
+                state.calStart = iso;
+                state.calEnd = null;
+            } else if (iso < state.calStart) {
+                state.calEnd = state.calStart;
+                state.calStart = iso;
+            } else {
+                state.calEnd = iso;
+            }
+            renderRangeCalendar();
+        }
+
+        async function handleCreateTrip(e) {
+            e.preventDefault();
+            if (!isAdminRole()) return;
+            const title = document.getElementById('trip-title').value.trim();
+            const start = document.getElementById('trip-start-date').value;
+            const end = document.getElementById('trip-end-date').value || start;
+            if (!title || !start) return;
+
+            const dateStr = start === end ? start : `${start} to ${end}`;
+            const newTrip = {
+                id: 'trip_' + Date.now(),
+                title,
+                date: dateStr,
+                order: 0,
+                roster: [],
+                collections: [],
+                expenses: []
+            };
+
+            state.trips.forEach((t, idx) => { t.order = idx + 1; });
+            state.trips.unshift(newTrip);
+            state.activeTripId = newTrip.id;
+            localStorage.setItem('campus_ledger_active_trip', newTrip.id);
+
+            await saveTripToFirestore(newTrip);
+            e.target.reset();
+            closeModal('new-trip-modal');
+            renderAll();
+            showToast(`Created "${title}"!`);
+        }
+
+        function openEditTripModal() {
+            if (!isAdminRole()) return;
+            const trip = getActiveTrip();
+            if (!trip) return;
+            state.calMode = 'edit';
+            document.getElementById('edit-trip-title').value = trip.title || '';
+
+            const parts = (trip.date || '').split(' to ');
+            const start = parts[0] && /^\d{4}-\d{2}-\d{2}$/.test(parts[0].trim()) ? parts[0].trim() : new Date().toISOString().split('T')[0];
+            const end = parts[1] && /^\d{4}-\d{2}-\d{2}$/.test(parts[1].trim()) ? parts[1].trim() : start;
+
+            state.calStart = start;
+            state.calEnd = end;
+            const dObj = new Date(start);
+            state.calYear = dObj.getFullYear();
+            state.calMonth = dObj.getMonth();
+
+            renderRangeCalendar();
+            openModal('edit-trip-modal');
+        }
+
+        async function handleUpdateTrip(e) {
+            e.preventDefault();
+            if (!isAdminRole()) return;
+            const trip = getActiveTrip();
+            if (!trip) return;
+            const title = document.getElementById('edit-trip-title').value.trim();
+            const start = document.getElementById('edit-trip-start-date').value;
+            const end = document.getElementById('edit-trip-end-date').value || start;
+            if (!title || !start) return;
+
+            trip.title = title;
+            trip.date = start === end ? start : `${start} to ${end}`;
+            await saveTripToFirestore(trip);
+            closeModal('edit-trip-modal');
+            renderAll();
+            showToast('Trip updated!');
+        }
+
+        function confirmDeleteTrip() {
+            if (!isAdminRole()) return;
+            const trip = getActiveTrip();
+            if (!trip) return;
+            document.getElementById('confirm-modal-title').textContent = `Delete "${trip.title}"?`;
+            document.getElementById('confirm-modal-desc').textContent = 'This will permanently delete all expenses, collections, and roster records for this trip.';
+            document.getElementById('confirm-yes-btn').onclick = async () => {
+                const delId = trip.id;
+                state.trips = state.trips.filter(t => t.id !== delId);
+                state.activeTripId = state.trips[0]?.id || '';
+                localStorage.setItem('campus_ledger_active_trip', state.activeTripId);
+                await deleteTripFromFirestore(delId);
+                closeModal('confirm-modal');
+                renderAll();
+                showToast('Trip deleted');
+            };
+            openModal('confirm-modal');
+        }
+
+        // ==========================================
+        // ROSTER & COLLECTIONS HANDLERS
+        // ==========================================
+        function openSelectRosterModal() {
+            if (!isAdminRole()) return;
+            const trip = getActiveTrip();
+            const checklist = document.getElementById('roster-checklist');
+            if (!trip || !checklist) return;
+            const existingIds = new Set((trip.roster || []).map(r => r.memberId));
+
+            checklist.innerHTML = state.directory.map(m => `
+                <label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-900 border border-slate-800 hover:border-slate-700 cursor-pointer">
+                    <div class="flex items-center gap-2.5">
+                        <input type="checkbox" value="${m.id}" ${existingIds.has(m.id) ? 'checked' : ''} class="roster-checkbox w-4 h-4 rounded accent-indigo-600">
+                        <span class="text-xs sm:text-sm font-medium text-white">${m.name}</span>
+                    </div>
+                    <span class="text-[11px] text-slate-400">${m.nickname || ''}</span>
+                </label>
+            `).join('');
+            openModal('select-roster-modal');
+        }
+
+        async function handleQuickAddMemberToRoster(e) {
             e.preventDefault();
             if (!isAdminRole()) return;
             const input = document.getElementById('quick-member-name');
             const name = input.value.trim();
             if (!name) return;
-
             const newMem = {
                 id: 'mem_' + Date.now(),
                 name,
-                nickname: '',
+                nickname: name.split(' ')[0],
+                nic: '',
                 phone: '',
                 color: 'from-indigo-500 to-violet-600'
             };
-            state.directory.unshift(newMem);
-
-            const trip = getActiveTrip();
-            trip.roster = trip.roster || [];
-            trip.roster.push({ memberId: newMem.id, absent: false });
-
-            saveDirectoryMemberToFirestore(newMem);
-            saveTripToFirestore(trip);
+            state.directory.push(newMem);
+            await saveDirectoryToFirestore();
             input.value = '';
             openSelectRosterModal();
-            renderAll();
-            showToast(`Added "${name}" to directory & trip!`);
+            showToast(`Added ${name} to directory`);
         }
 
-        function saveTripRosterSelection() {
+        async function saveTripRosterSelection() {
             if (!isAdminRole()) return;
             const trip = getActiveTrip();
-            const checkboxes = document.querySelectorAll('.roster-checkbox:checked');
-            const selectedIds = Array.from(checkboxes).map(cb => cb.value);
-
-            const existingMap = new Map((trip.roster || []).map(r => [r.memberId, r]));
-            trip.roster = selectedIds.map(id => existingMap.get(id) || { memberId: id, absent: false });
-
-            saveTripToFirestore(trip);
-            renderAll();
+            if (!trip) return;
+            const checkedIds = Array.from(document.querySelectorAll('.roster-checkbox:checked')).map(cb => cb.value);
+            const prevMap = new Map((trip.roster || []).map(r => [r.memberId, !!r.absent]));
+            trip.roster = checkedIds.map(id => ({ memberId: id, absent: prevMap.get(id) || false }));
+            await saveTripToFirestore(trip);
             closeModal('select-roster-modal');
-            showToast(`Updated trip crew (${trip.roster.length} members)`);
+            renderAll();
+            showToast('Trip crew updated!');
         }
 
-        function toggleRosterAbsent(memberId) {
+        async function toggleMemberAbsent(memberId) {
             if (!isAdminRole()) return;
             const trip = getActiveTrip();
+            if (!trip) return;
             const item = (trip.roster || []).find(r => r.memberId === memberId);
-            if (!item) return;
-            item.absent = !item.absent;
-            saveTripToFirestore(trip);
-            renderAll();
-            const mem = getMemberById(memberId);
-            showToast(item.absent ? `${mem.name} marked Absent` : `${mem.name} marked Attending`);
+            if (item) {
+                item.absent = !item.absent;
+                await saveTripToFirestore(trip);
+                renderAll();
+            }
         }
 
-        function removeMemberFromTrip(memberId) {
+        async function removeMemberFromRoster(memberId) {
             if (!isAdminRole()) return;
             const trip = getActiveTrip();
+            if (!trip) return;
             trip.roster = (trip.roster || []).filter(r => r.memberId !== memberId);
-            saveTripToFirestore(trip);
+            await saveTripToFirestore(trip);
             renderAll();
-            showToast('Member removed from this trip');
+            showToast('Member removed from trip');
         }
 
-        function handleSaveCollection(e) {
+        function openRecordCollectionModal(preselectMemberId = '', editColId = '') {
+            if (!isAdminRole()) return;
+            const trip = getActiveTrip();
+            if (!trip) return;
+            const select = document.getElementById('col-member-id');
+            const rosterIds = (trip.roster || []).map(r => r.memberId);
+            const members = state.directory.filter(m => rosterIds.includes(m.id));
+
+            select.innerHTML = members.map(m => `<option value="${m.id}">${m.name}</option>`).join('');
+            document.getElementById('edit-collection-id').value = editColId || '';
+
+            if (editColId) {
+                const col = (trip.collections || []).find(c => c.id === editColId);
+                if (col) {
+                    document.getElementById('collection-modal-title').textContent = 'Edit Money Collection';
+                    select.value = col.memberId;
+                    document.getElementById('col-amount').value = col.amount;
+                    document.getElementById('col-deduct').value = col.deduct || 0;
+                    document.getElementById('col-method').value = col.method || 'Cash';
+                    document.getElementById('col-date').value = col.date || new Date().toISOString().split('T')[0];
+                    document.getElementById('col-note').value = col.note || '';
+                }
+            } else {
+                document.getElementById('collection-modal-title').textContent = 'Record Money Collection';
+                if (preselectMemberId) select.value = preselectMemberId;
+                document.getElementById('col-amount').value = '';
+                document.getElementById('col-deduct').value = '0';
+                document.getElementById('col-method').value = 'Cash';
+                document.getElementById('col-date').value = new Date().toISOString().split('T')[0];
+                document.getElementById('col-note').value = '';
+            }
+            openModal('collection-modal');
+        }
+
+        async function handleSaveCollection(e) {
             e.preventDefault();
             if (!isAdminRole()) return;
             const trip = getActiveTrip();
+            if (!trip) return;
             const editId = document.getElementById('edit-collection-id').value;
             const memberId = document.getElementById('col-member-id').value;
-            const amount = parseFloat(document.getElementById('col-amount').value) || 0;
+            const amount = parseFloat(document.getElementById('col-amount').value);
             const deduct = parseFloat(document.getElementById('col-deduct').value) || 0;
             const method = document.getElementById('col-method').value;
             const date = document.getElementById('col-date').value;
             const note = document.getElementById('col-note').value.trim();
 
-            if (!memberId) return;
+            if (!memberId || isNaN(amount)) return;
 
             trip.collections = trip.collections || [];
-            const member = getMemberById(memberId);
-
             if (editId) {
                 const idx = trip.collections.findIndex(c => c.id === editId);
                 if (idx !== -1) {
                     trip.collections[idx] = { ...trip.collections[idx], memberId, amount, deduct, method, date, note };
                 }
-                showToast(`Updated payment for ${member.name}`);
             } else {
                 trip.collections.unshift({
                     id: 'col_' + Date.now(),
@@ -2716,21 +2461,95 @@
                     date,
                     note
                 });
-                showToast(`Collected ${formatLKR(amount)} from ${member.name}`);
             }
 
-            saveTripToFirestore(trip);
-            renderAll();
+            await saveTripToFirestore(trip);
             closeModal('collection-modal');
+            renderAll();
+            showToast('Payment saved!');
         }
 
-        function deleteCollection(colId) {
+        async function deleteCollection(colId) {
             if (!isAdminRole()) return;
             const trip = getActiveTrip();
+            if (!trip) return;
             trip.collections = (trip.collections || []).filter(c => c.id !== colId);
-            saveTripToFirestore(trip);
+            await saveTripToFirestore(trip);
             renderAll();
-            showToast('Payment record deleted');
+            showToast('Collection record deleted');
+        }
+
+        // ==========================================
+        // SETTLEMENTS & SURPLUS TRANSFER HANDLERS
+        // ==========================================
+        async function markSettlementPaid(fromId, toId, amount, isPoolPayment) {
+            if (!isAdminRole()) return;
+            const trip = getActiveTrip();
+            if (!trip) return;
+            const today = new Date().toISOString().split('T')[0];
+            const amt = Math.round(amount * 100) / 100;
+
+            trip.collections = trip.collections || [];
+            if (isPoolPayment) {
+                trip.collections.unshift({
+                    id: 'col_settle_' + Date.now(),
+                    memberId: fromId,
+                    amount: amt,
+                    deduct: 0,
+                    method: 'Pool Settlement',
+                    date: today,
+                    note: 'Balance paid to Collected Pool'
+                });
+            } else {
+                const toMem = getMemberById(toId);
+                const fromMem = getMemberById(fromId);
+                trip.collections.unshift({
+                    id: 'col_settle_in_' + Date.now(),
+                    memberId: fromId,
+                    amount: amt,
+                    deduct: 0,
+                    method: 'Direct Settlement',
+                    date: today,
+                    note: `Paid directly to ${toMem.name}`
+                });
+                trip.collections.unshift({
+                    id: 'col_settle_out_' + (Date.now() + 1),
+                    memberId: toId,
+                    amount: -amt,
+                    deduct: 0,
+                    method: 'Settlement Refund',
+                    date: today,
+                    note: `Received directly from ${fromMem.name}`
+                });
+            }
+
+            await saveTripToFirestore(trip);
+            renderAll();
+            showToast('Settlement marked as paid!');
+        }
+
+        async function reimburseFromPool(memberId, amount) {
+            if (!isAdminRole()) return;
+            const trip = getActiveTrip();
+            if (!trip) return;
+            const today = new Date().toISOString().split('T')[0];
+            const amt = Math.round(amount * 100) / 100;
+
+            trip.collections = trip.collections || [];
+            trip.collections.unshift({
+                id: 'col_reimb_' + Date.now(),
+                memberId,
+                amount: -amt,
+                deduct: 0,
+                method: 'Pool Reimbursement',
+                date: today,
+                note: 'Reimbursed from Collected Pool',
+                isPoolReimbursement: true
+            });
+
+            await saveTripToFirestore(trip);
+            renderAll();
+            showToast('Reimbursed from Pool!');
         }
 
         function openTransferSurplusModal() {
@@ -2738,209 +2557,155 @@
             const targetTrip = getActiveTrip();
             if (!targetTrip) return;
 
+            document.getElementById('transfer-target-trip-name').textContent = targetTrip.title;
+            const select = document.getElementById('transfer-source-trip');
             const otherTrips = state.trips.filter(t => t.id !== targetTrip.id);
+
             if (otherTrips.length === 0) {
-                showToast('No other trips available to transfer cash from!');
+                showToast('No other trips available to import cash from.');
                 return;
             }
 
-            document.getElementById('transfer-target-trip-name').textContent = targetTrip.title;
-            const selectEl = document.getElementById('transfer-source-trip');
-            selectEl.innerHTML = otherTrips.map(t => {
+            select.innerHTML = otherTrips.map(t => {
                 const m = calculateTripMetrics(t);
-                return `<option value="${t.id}">${t.title} (Leftover: ${formatLKR(m.poolCashRemaining)})</option>`;
+                return `<option value="${t.id}" data-surplus="${m.poolCashRemaining}">${t.title} (Leftover: ${formatLKR(m.poolCashRemaining)})</option>`;
             }).join('');
-
-            // Pre-select a trip with positive leftover cash if available
-            const withSurplus = otherTrips.find(t => calculateTripMetrics(t).poolCashRemaining > 0);
-            if (withSurplus) selectEl.value = withSurplus.id;
 
             updateTransferSourceInfo();
             openModal('transfer-surplus-modal');
         }
 
         function updateTransferSourceInfo() {
-            const sourceId = document.getElementById('transfer-source-trip')?.value;
-            const sourceTrip = state.trips.find(t => t.id === sourceId);
+            const select = document.getElementById('transfer-source-trip');
+            const opt = select.options[select.selectedIndex];
+            const surplus = parseFloat(opt?.dataset?.surplus || '0');
+            const hint = document.getElementById('transfer-available-hint');
             const amountInput = document.getElementById('transfer-amount');
-            const hintEl = document.getElementById('transfer-available-hint');
-            if (!sourceTrip || !amountInput || !hintEl) return;
-
-            const metrics = calculateTripMetrics(sourceTrip);
-            const left = Math.max(0, Number(metrics.poolCashRemaining.toFixed(2)));
-            amountInput.value = left > 0 ? left : '';
-            hintEl.textContent = `Available pool cash in ${sourceTrip.title}: ${formatLKR(metrics.poolCashRemaining)}`;
+            if (hint) hint.textContent = `Available leftover pool cash: ${formatLKR(surplus)}`;
+            if (amountInput) amountInput.value = surplus > 0 ? surplus.toFixed(2) : '';
         }
 
-        function handleTransferSurplus(e) {
+        async function handleTransferSurplus(e) {
             e.preventDefault();
             if (!isAdminRole()) return;
             const targetTrip = getActiveTrip();
             const sourceId = document.getElementById('transfer-source-trip').value;
             const sourceTrip = state.trips.find(t => t.id === sourceId);
-            const amount = Math.round((parseFloat(document.getElementById('transfer-amount').value) || 0) * 100) / 100;
-            const creditMode = document.getElementById('transfer-credit-target').value;
+            const amount = parseFloat(document.getElementById('transfer-amount').value);
+            const creditTarget = document.getElementById('transfer-credit-target').value;
 
-            if (!targetTrip || !sourceTrip || amount <= 0) return;
+            if (!targetTrip || !sourceTrip || isNaN(amount) || amount <= 0) return;
 
-            const transferId = 'tr_' + Date.now();
-            const todayStr = new Date().toISOString().split('T')[0];
+            const today = new Date().toISOString().split('T')[0];
 
-            // 1. Deduct from source trip's leftover pool
-            sourceTrip.transfersOut = sourceTrip.transfersOut || [];
-            sourceTrip.transfersOut.unshift({
-                id: transferId,
-                toTripId: targetTrip.id,
-                toTripTitle: targetTrip.title,
-                amount,
-                date: todayStr
-            });
+            // 1. Deduct from source trip & adjust positive creditors pro-rata so Settle Up updates cleanly
+            sourceTrip.collections = sourceTrip.collections || [];
+            const sourceMetrics = calculateTripMetrics(sourceTrip);
+            const creditors = sourceMetrics.memberStats.filter(ms => ms.balance > 0.5);
+            const totalPositive = creditors.reduce((sum, c) => sum + c.balance, 0);
 
-            // 2. Add to target trip's collections
+            if (creditors.length > 0 && totalPositive > 0) {
+                let remainingToAllocate = amount;
+                creditors.forEach((c, idx) => {
+                    const share = idx === creditors.length - 1
+                        ? Math.round(remainingToAllocate * 100) / 100
+                        : Math.round((amount * (c.balance / totalPositive)) * 100) / 100;
+                    remainingToAllocate -= share;
+                    if (share > 0) {
+                        sourceTrip.collections.unshift({
+                            id: 'col_xfer_out_' + Date.now() + '_' + idx,
+                            memberId: c.memberId,
+                            amount: -share,
+                            deduct: 0,
+                            method: 'Carried Forward',
+                            date: today,
+                            note: `Transferred to ${targetTrip.title}`,
+                            isTransferOut: true
+                        });
+                    }
+                });
+            } else {
+                sourceTrip.collections.unshift({
+                    id: 'col_xfer_out_' + Date.now(),
+                    memberId: 'pool',
+                    amount: -amount,
+                    deduct: 0,
+                    method: 'Carried Forward',
+                    date: today,
+                    note: `Transferred to ${targetTrip.title}`,
+                    isTransferOut: true
+                });
+            }
+
+            // 2. Credit into target trip
             targetTrip.collections = targetTrip.collections || [];
             const activeCrew = (targetTrip.roster || []).filter(r => !r.absent);
 
-            if (creditMode === 'SPLIT_CREW' && activeCrew.length > 0) {
-                const count = activeCrew.length;
-                const baseShare = Math.floor((amount / count) * 100) / 100;
-                let remainder = Math.round((amount - baseShare * count) * 100) / 100;
-
+            if (creditTarget === 'SPLIT_CREW' && activeCrew.length > 0) {
+                let rem = amount;
                 activeCrew.forEach((r, idx) => {
-                    const memberShare = idx === 0 ? Math.round((baseShare + remainder) * 100) / 100 : baseShare;
+                    const share = idx === activeCrew.length - 1
+                        ? Math.round(rem * 100) / 100
+                        : Math.round((amount / activeCrew.length) * 100) / 100;
+                    rem -= share;
                     targetTrip.collections.unshift({
-                        id: `col_${transferId}_${idx}`,
-                        transferId,
-                        sourceTripId: sourceTrip.id,
+                        id: 'col_xfer_in_' + Date.now() + '_' + idx,
                         memberId: r.memberId,
-                        amount: memberShare,
+                        amount: share,
                         deduct: 0,
-                        method: 'Carry Forward',
-                        date: todayStr,
-                        note: `Leftover pool from ${sourceTrip.title}`
+                        method: 'Carried Forward',
+                        date: today,
+                        note: `Surplus from ${sourceTrip.title}`
                     });
                 });
             } else {
                 targetTrip.collections.unshift({
-                    id: `col_${transferId}_pool`,
-                    transferId,
-                    sourceTripId: sourceTrip.id,
-                    memberId: '__POOL_CARRY__',
-                    amount,
+                    id: 'col_xfer_in_' + Date.now(),
+                    memberId: 'pool',
+                    amount: amount,
                     deduct: 0,
-                    method: 'Carry Forward',
-                    date: todayStr,
-                    note: `Leftover pool from ${sourceTrip.title}`
+                    method: 'Carried Forward',
+                    date: today,
+                    note: `Surplus pool cash from ${sourceTrip.title}`
                 });
             }
 
-            saveTripToFirestore(sourceTrip);
-            saveTripToFirestore(targetTrip);
-            renderAll();
+            await saveTripToFirestore(sourceTrip);
+            await saveTripToFirestore(targetTrip);
             closeModal('transfer-surplus-modal');
+            renderAll();
             showToast(`Transferred ${formatLKR(amount)} from ${sourceTrip.title}!`);
         }
 
-        function deleteSurplusTransfer(transferId) {
+        // ==========================================
+        // DIRECTORY & WHATSAPP SHARE HANDLERS
+        // ==========================================
+        function openDirectoryMemberModal(editMemberId = '') {
             if (!isAdminRole()) return;
-            const sourceTrip = getActiveTrip();
-            if (!sourceTrip) return;
-
-            const tr = (sourceTrip.transfersOut || []).find(t => t.id === transferId);
-            sourceTrip.transfersOut = (sourceTrip.transfersOut || []).filter(t => t.id !== transferId);
-            saveTripToFirestore(sourceTrip);
-
-            if (tr && tr.toTripId) {
-                const targetTrip = state.trips.find(t => t.id === tr.toTripId);
-                if (targetTrip) {
-                    targetTrip.collections = (targetTrip.collections || []).filter(c => c.transferId !== transferId);
-                    saveTripToFirestore(targetTrip);
+            document.getElementById('edit-dir-member-id').value = editMemberId || '';
+            if (editMemberId) {
+                const mem = state.directory.find(m => m.id === editMemberId);
+                if (mem) {
+                    document.getElementById('dir-modal-title').textContent = 'Edit Crew Member';
+                    document.getElementById('dir-name').value = mem.name || '';
+                    document.getElementById('dir-nickname').value = mem.nickname || '';
+                    const isLegacyNic = mem.phone && /[vVxX]$/.test(mem.phone.trim());
+                    document.getElementById('dir-nic').value = mem.nic || (isLegacyNic ? mem.phone : '');
+                    document.getElementById('dir-phone').value = !isLegacyNic ? (mem.phone || '') : '';
+                    const radio = document.querySelector(`input[name="dir-color"][value="${mem.color}"]`);
+                    if (radio) radio.checked = true;
                 }
+            } else {
+                document.getElementById('dir-modal-title').textContent = 'Add Crew Member';
+                document.getElementById('dir-name').value = '';
+                document.getElementById('dir-nickname').value = '';
+                document.getElementById('dir-nic').value = '';
+                document.getElementById('dir-phone').value = '';
             }
-
-            renderAll();
-            showToast('Surplus transfer reversed & balanced');
+            openModal('directory-member-modal');
         }
 
-        function recordDirectSettlement(fromId, toId, amount) {
-            if (!isAdminRole()) return;
-            const trip = getActiveTrip();
-            if (!trip || !fromId || !toId || amount <= 0) return;
-
-            const fromMem = getMemberById(fromId);
-            const todayStr = new Date().toISOString().split('T')[0];
-            const cleanAmt = Math.round(amount * 100) / 100;
-
-            trip.collections = trip.collections || [];
-
-            if (toId === 'pool') {
-                trip.collections.unshift({
-                    id: 'col_pool_settle_' + Date.now(),
-                    memberId: fromId,
-                    amount: cleanAmt,
-                    deduct: 0,
-                    method: 'Pool Settlement',
-                    date: todayStr,
-                    note: 'Settled remaining share into Collected Pool'
-                });
-                saveTripToFirestore(trip);
-                renderAll();
-                showToast(`Recorded: ${fromMem.name} paid ${formatLKR(cleanAmt)} into Pool`);
-                return;
-            }
-
-            const toMem = getMemberById(toId);
-            trip.collections.unshift(
-                {
-                    id: 'col_settle_in_' + Date.now(),
-                    memberId: fromId,
-                    amount: cleanAmt,
-                    deduct: 0,
-                    method: 'Direct Settlement',
-                    date: todayStr,
-                    note: `Paid directly to ${toMem.name}`
-                },
-                {
-                    id: 'col_settle_out_' + (Date.now() + 1),
-                    memberId: toId,
-                    amount: -cleanAmt,
-                    deduct: 0,
-                    method: 'Settlement Refund',
-                    date: todayStr,
-                    note: `Received directly from ${fromMem.name}`
-                }
-            );
-
-            saveTripToFirestore(trip);
-            renderAll();
-            showToast(`Recorded: ${fromMem.name} paid ${formatLKR(cleanAmt)} to ${toMem.name}`);
-        }
-
-        function reimburseFromPool(toId, amount) {
-            if (!isAdminRole()) return;
-            const trip = getActiveTrip();
-            if (!trip || !toId || amount <= 0) return;
-
-            const toMem = getMemberById(toId);
-            const todayStr = new Date().toISOString().split('T')[0];
-            const cleanAmt = Math.round(amount * 100) / 100;
-
-            trip.collections = trip.collections || [];
-            trip.collections.unshift({
-                id: 'col_pool_reimb_' + Date.now(),
-                memberId: toId,
-                amount: -cleanAmt,
-                deduct: 0,
-                method: 'Pool Reimbursement',
-                date: todayStr,
-                note: `Reimbursed out-of-pocket from Pool cash`
-            });
-
-            saveTripToFirestore(trip);
-            renderAll();
-            showToast(`Paid ${formatLKR(cleanAmt)} to ${toMem.name} from Pool cash!`);
-        }
-
-        function handleSaveDirectoryMember(e) {
+        async function handleSaveDirectoryMember(e) {
             e.preventDefault();
             if (!isAdminRole()) return;
             const editId = document.getElementById('edit-dir-member-id').value;
@@ -2956,50 +2721,138 @@
                 const idx = state.directory.findIndex(m => m.id === editId);
                 if (idx !== -1) {
                     state.directory[idx] = { ...state.directory[idx], name, nickname, nic, phone, color };
-                    saveDirectoryMemberToFirestore(state.directory[idx]);
                 }
-                showToast(`Updated ${name}`);
             } else {
-                const newMem = {
+                state.directory.push({
                     id: 'mem_' + Date.now(),
                     name,
                     nickname,
                     nic,
                     phone,
                     color
-                };
-                state.directory.unshift(newMem);
-                saveDirectoryMemberToFirestore(newMem);
-                showToast(`Added ${name} to Master Directory`);
+                });
             }
 
-            renderAll();
+            await saveDirectoryToFirestore();
             closeModal('directory-member-modal');
+            renderAll();
+            showToast('Crew member saved!');
         }
 
-        function deleteDirectoryMember(memberId) {
+        async function deleteDirectoryMember(memberId) {
             if (!isAdminRole()) return;
             state.directory = state.directory.filter(m => m.id !== memberId);
-            deleteDirectoryMemberFromFirestore(memberId);
+            await saveDirectoryToFirestore();
             renderAll();
-            showToast('Removed from Master Directory');
+            showToast('Member deleted');
         }
 
         function confirmResetData() {
             if (!isAdminRole()) return;
-            document.getElementById('confirm-modal-title').textContent = 'Restore Default Spreadsheet Data?';
-            document.getElementById('confirm-modal-desc').textContent = 'This will upload the original trips and members into your Firebase Cloud Database.';
-            const yesBtn = document.getElementById('confirm-yes-btn');
-            yesBtn.className = 'flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold';
-            yesBtn.textContent = 'Yes, Sync Now';
-            yesBtn.onclick = async () => {
-                await seedInitialFirestoreData();
+            document.getElementById('confirm-modal-title').textContent = 'Sync Sheet Defaults?';
+            document.getElementById('confirm-modal-desc').textContent = 'This will restore default trips and members. Custom edits may be overwritten.';
+            document.getElementById('confirm-yes-btn').onclick = async () => {
+                state.directory = JSON.parse(JSON.stringify(INITIAL_DIRECTORY));
+                state.trips = JSON.parse(JSON.stringify(INITIAL_TRIPS));
+                state.activeTripId = state.trips[0].id;
+                await saveDirectoryToFirestore();
+                for (const t of state.trips) {
+                    await saveTripToFirestore(t);
+                }
                 closeModal('confirm-modal');
-                showToast('Restored all original spreadsheet data to Cloud!');
+                renderAll();
+                showToast('Defaults synced!');
             };
             openModal('confirm-modal');
         }
 
+        function copyTextFallback(text) {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+        }
+
+        function copyWhatsAppSummary() {
+            const trip = getActiveTrip();
+            if (!trip) return;
+            const m = calculateTripMetrics(trip);
+            let lines = [
+                `🏔️ *${trip.title}* (${trip.date || ''})`,
+                `━━━━━━━━━━━━━━━━━━━━`,
+                `💰 *Total Expenses:* ${formatLKR(m.totalExpenses)}`,
+                `🏦 *Funds Collected:* ${formatLKR(m.totalCollected)}`,
+                `👤 *Per Head Share:* ${formatLKR(m.perHeadShare)} (${m.activeCount} crew)`,
+                `💵 *Pool Cash Left:* ${formatLKR(m.poolCashRemaining)}`,
+                ``,
+                `📊 *Member Balances:*`
+            ];
+
+            m.memberStats.forEach(ms => {
+                if (ms.absent) {
+                    lines.push(`• ${ms.name}: _Absent_`);
+                } else if (ms.balance > 0.5) {
+                    lines.push(`• ${ms.name}: ✅ Gets ${formatLKR(ms.balance)}`);
+                } else if (ms.balance < -0.5) {
+                    lines.push(`• ${ms.name}: 🔴 Pays ${formatLKR(Math.abs(ms.balance))}`);
+                } else {
+                    lines.push(`• ${ms.name}: ✔️ Settled`);
+                }
+            });
+
+            if (m.settlements.length > 0) {
+                lines.push(``, `🔄 *Direct Transfers Needed:*`);
+                m.settlements.forEach(s => {
+                    lines.push(`➡️ ${s.fromName} ➔ ${s.toName}: *${formatLKR(s.amount)}*`);
+                });
+            }
+
+            copyTextFallback(lines.join('\n'));
+            showToast('WhatsApp Summary copied to clipboard!');
+        }
+
+        function copyAllMembersWhatsApp() {
+            const query = (document.getElementById('directory-search')?.value || '').toLowerCase();
+            const filtered = state.directory.filter(m =>
+                (m.name || '').toLowerCase().includes(query) ||
+                (m.nickname || '').toLowerCase().includes(query) ||
+                (m.nic || '').toLowerCase().includes(query) ||
+                (m.phone || '').toLowerCase().includes(query)
+            );
+            if (filtered.length === 0) {
+                showToast('No members to copy');
+                return;
+            }
+            const lines = [`📋 *Campus සෙට් එක — Crew Directory*`, `━━━━━━━━━━━━━━━━━━━━`];
+            filtered.forEach((m, i) => {
+                const nic = m.nic || (m.phone && /[vVxX]$/.test(m.phone.trim()) ? m.phone : '');
+                const phone = m.phone && !/[vVxX]$/.test(m.phone.trim()) ? m.phone : '';
+                let entry = `${i + 1}. *${m.name}*${m.nickname ? ` (${m.nickname})` : ''}`;
+                if (nic) entry += `\n   🪪 NIC: ${nic}`;
+                if (phone) entry += `\n   📞 Tel: ${phone}`;
+                lines.push(entry);
+            });
+            copyTextFallback(lines.join('\n'));
+            showToast('Member directory copied for WhatsApp!');
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast-notification');
+            const msgEl = document.getElementById('toast-message');
+            if (!toast || !msgEl) return;
+            msgEl.textContent = msg;
+            toast.classList.remove('translate-y-24', 'opacity-0');
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => {
+                toast.classList.add('translate-y-24', 'opacity-0');
+            }, 3000);
+        }
+
+        // Expose functions globally for inline HTML event handlers
         window.loginAsUser = loginAsUser;
         window.handleAdminLogin = handleAdminLogin;
         window.logoutSession = logoutSession;
@@ -3009,49 +2862,47 @@
         window.handleCreateAdminPin = handleCreateAdminPin;
         window.deleteAdminPin = deleteAdminPin;
         window.handleUpdateSuperSecurity = handleUpdateSuperSecurity;
-
-        window.selectTrip = selectTrip;
         window.toggleTripDropdown = toggleTripDropdown;
-        window.closeTripDropdown = closeTripDropdown;
-        window.openEditTripModal = openEditTripModal;
-        window.shiftCalendarMonth = shiftCalendarMonth;
-        window.selectCalendarDate = selectCalendarDate;
-        window.confirmDeleteTrip = confirmDeleteTrip;
+        window.selectTripFromDropdown = selectTripFromDropdown;
         window.switchTab = switchTab;
         window.openModal = openModal;
         window.closeModal = closeModal;
+        window.renderExpenses = renderExpenses;
         window.handleAddExpense = handleAddExpense;
         window.deleteExpense = deleteExpense;
+        window.toggleRosterSection = toggleRosterSection;
         window.openSelectRosterModal = openSelectRosterModal;
         window.handleQuickAddMemberToRoster = handleQuickAddMemberToRoster;
         window.saveTripRosterSelection = saveTripRosterSelection;
-        window.toggleRosterAbsent = toggleRosterAbsent;
-        window.removeMemberFromTrip = removeMemberFromTrip;
+        window.toggleMemberAbsent = toggleMemberAbsent;
+        window.removeMemberFromRoster = removeMemberFromRoster;
         window.openRecordCollectionModal = openRecordCollectionModal;
-        window.openEditCollectionModal = openEditCollectionModal;
         window.handleSaveCollection = handleSaveCollection;
         window.deleteCollection = deleteCollection;
+        window.markSettlementPaid = markSettlementPaid;
+        window.reimburseFromPool = reimburseFromPool;
         window.openTransferSurplusModal = openTransferSurplusModal;
         window.updateTransferSourceInfo = updateTransferSourceInfo;
         window.handleTransferSurplus = handleTransferSurplus;
-        window.deleteSurplusTransfer = deleteSurplusTransfer;
-        window.recordDirectSettlement = recordDirectSettlement;
-        window.reimburseFromPool = reimburseFromPool;
+        window.renderDirectory = renderDirectory;
         window.openDirectoryMemberModal = openDirectoryMemberModal;
         window.handleSaveDirectoryMember = handleSaveDirectoryMember;
         window.deleteDirectoryMember = deleteDirectoryMember;
-        window.handleCreateTrip = handleCreateTrip;
-        window.handleUpdateTrip = handleUpdateTrip;
         window.confirmResetData = confirmResetData;
         window.copyWhatsAppSummary = copyWhatsAppSummary;
-        window.copySingleMemberWhatsApp = copySingleMemberWhatsApp;
         window.copyAllMembersWhatsApp = copyAllMembersWhatsApp;
-        window.renderExpenses = renderExpenses;
-        window.renderDirectory = renderDirectory;
+        window.shiftCalendarMonth = shiftCalendarMonth;
+        window.selectCalendarDate = selectCalendarDate;
+        window.handleCreateTrip = handleCreateTrip;
+        window.openEditTripModal = openEditTripModal;
+        window.handleUpdateTrip = handleUpdateTrip;
+        window.confirmDeleteTrip = confirmDeleteTrip;
 
-        window.onload = function() {
+        window.onload = function () {
             applyRoleUI();
+            renderAll();
             initFirebaseSync();
+            if (window.lucide) lucide.createIcons();
         };
     </script>
 </body>
