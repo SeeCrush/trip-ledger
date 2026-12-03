@@ -1925,15 +1925,24 @@
                     </div>
                 `;
             } else {
-                directContainer.innerHTML = metrics.settlements.map(s => `
+                const hasPoolSurplus = metrics.poolCashRemaining > 0.5;
+                directContainer.innerHTML = metrics.settlements.map(s => {
+                    const maxPoolPay = Math.min(s.amount, Math.max(0, metrics.poolCashRemaining));
+                    return `
                     <div class="p-3.5 rounded-xl bg-slate-900/90 border border-indigo-500/30 flex flex-wrap items-center justify-between gap-3">
                         <div class="flex items-center gap-2 text-xs sm:text-sm">
                             <span class="font-bold text-rose-300">${s.from}</span>
                             <i data-lucide="arrow-right" class="w-4 h-4 text-slate-500"></i>
                             <span class="font-bold text-emerald-300">${s.to}</span>
                         </div>
-                        <div class="flex items-center gap-3 ml-auto">
-                            <span class="font-display font-bold text-white text-sm sm:text-base">${formatLKR(s.amount)}</span>
+                        <div class="flex flex-wrap items-center gap-2 ml-auto">
+                            <span class="font-display font-bold text-white text-sm sm:text-base mr-1">${formatLKR(s.amount)}</span>
+                            ${canEdit && hasPoolSurplus ? `
+                                <button type="button" onclick="reimburseFromPool('${s.toId}', ${Number(maxPoolPay.toFixed(2))})" title="Pay ${s.to} using leftover Pool cash" class="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30 text-xs font-semibold flex items-center gap-1.5 transition-all">
+                                    <i data-lucide="wallet" class="w-3.5 h-3.5"></i>
+                                    <span>Pay from Pool (${formatLKR(maxPoolPay)})</span>
+                                </button>
+                            ` : ''}
                             ${canEdit ? `
                                 <button type="button" onclick="recordDirectSettlement('${s.fromId}', '${s.toId}', ${Number(s.amount.toFixed(2))})" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow-lg shadow-emerald-500/20 transition-all">
                                     <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i>
@@ -1942,7 +1951,8 @@
                             ` : ''}
                         </div>
                     </div>
-                `).join('');
+                `;
+                }).join('');
             }
         }
 
@@ -2836,6 +2846,31 @@
             showToast(`Recorded: ${fromMem.name} paid ${formatLKR(cleanAmt)} to ${toMem.name}`);
         }
 
+        function reimburseFromPool(toId, amount) {
+            if (!isAdminRole()) return;
+            const trip = getActiveTrip();
+            if (!trip || !toId || amount <= 0) return;
+
+            const toMem = getMemberById(toId);
+            const todayStr = new Date().toISOString().split('T')[0];
+            const cleanAmt = Math.round(amount * 100) / 100;
+
+            trip.collections = trip.collections || [];
+            trip.collections.unshift({
+                id: 'col_pool_reimb_' + Date.now(),
+                memberId: toId,
+                amount: -cleanAmt,
+                deduct: 0,
+                method: 'Pool Reimbursement',
+                date: todayStr,
+                note: `Reimbursed out-of-pocket from Pool cash`
+            });
+
+            saveTripToFirestore(trip);
+            renderAll();
+            showToast(`Paid ${formatLKR(cleanAmt)} to ${toMem.name} from Pool cash!`);
+        }
+
         function handleSaveDirectoryMember(e) {
             e.preventDefault();
             if (!isAdminRole()) return;
@@ -2932,6 +2967,7 @@
         window.handleTransferSurplus = handleTransferSurplus;
         window.deleteSurplusTransfer = deleteSurplusTransfer;
         window.recordDirectSettlement = recordDirectSettlement;
+        window.reimburseFromPool = reimburseFromPool;
         window.openDirectoryMemberModal = openDirectoryMemberModal;
         window.handleSaveDirectoryMember = handleSaveDirectoryMember;
         window.deleteDirectoryMember = deleteDirectoryMember;
