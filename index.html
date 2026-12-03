@@ -1388,6 +1388,7 @@
         async function checkAndSeedIfNeeded(isTripsEmpty) {
             if (isInitialSeedDone || !directoryLoaded || !tripsLoaded) return;
             isInitialSeedDone = true;
+
             if (isTripsEmpty && state.trips.length === 0) {
                 state.directory = JSON.parse(JSON.stringify(INITIAL_DIRECTORY));
                 state.trips = JSON.parse(JSON.stringify(INITIAL_TRIPS));
@@ -1396,6 +1397,55 @@
                 for (const t of state.trips) {
                     await saveTripToFirestore(t);
                 }
+                return;
+            }
+
+            // If directory was cleared/missing while trips exist, restore defaults + any member IDs referenced in trips
+            let dirChanged = false;
+            if (!Array.isArray(state.directory) || state.directory.length === 0) {
+                state.directory = JSON.parse(JSON.stringify(INITIAL_DIRECTORY));
+                dirChanged = true;
+            }
+
+            const existingIds = new Set(state.directory.map(m => m.id));
+            const colors = [
+                'from-indigo-500 to-violet-600',
+                'from-emerald-500 to-teal-600',
+                'from-sky-500 to-blue-600',
+                'from-amber-500 to-orange-600',
+                'from-rose-500 to-pink-600'
+            ];
+
+            state.trips.forEach(trip => {
+                const referencedIds = new Set();
+                (trip.roster || []).forEach(r => { if (r.memberId) referencedIds.add(r.memberId); });
+                (trip.collections || []).forEach(c => { if (c.memberId) referencedIds.add(c.memberId); });
+                (trip.expenses || []).forEach(e => { if (e.paidBy) referencedIds.add(e.paidBy); });
+
+                referencedIds.forEach(id => {
+                    if (id === 'pool' || existingIds.has(id)) return;
+                    const defaultMatch = INITIAL_DIRECTORY.find(m => m.id === id);
+                    if (defaultMatch) {
+                        state.directory.push({ ...defaultMatch });
+                    } else {
+                        const cleanName = id.replace(/^mem_/, '').replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+                        state.directory.push({
+                            id,
+                            name: cleanName || id,
+                            nickname: cleanName.split(' ')[0] || 'Member',
+                            nic: '',
+                            phone: '',
+                            color: colors[state.directory.length % colors.length]
+                        });
+                    }
+                    existingIds.add(id);
+                    dirChanged = true;
+                });
+            });
+
+            if (dirChanged) {
+                await saveDirectoryToFirestore();
+                renderAll();
             }
         }
 
@@ -1412,8 +1462,11 @@
                 onSnapshot(dirDocRef, (docSnap) => {
                     if (docSnap.exists() && Array.isArray(docSnap.data().members)) {
                         state.directory = docSnap.data().members;
+                    } else {
+                        state.directory = [];
                     }
                     directoryLoaded = true;
+                    checkAndSeedIfNeeded(state.trips.length === 0);
                     renderAll();
                 });
 
