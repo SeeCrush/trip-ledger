@@ -2029,9 +2029,14 @@
                             <div class="flex items-center gap-3 shrink-0">
                                 <span class="font-display font-bold text-xs sm:text-sm ${isNeg ? 'text-amber-400' : 'text-emerald-400'}">${formatLKR(c.amount)}</span>
                                 ${canEdit ? `
-                                    <button onclick="deleteCollection('${c.id}')" class="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition-colors">
-                                        <i data-lucide="trash-2" class="w-4 h-4"></i>
-                                    </button>
+                                    <div class="flex items-center gap-1">
+                                        <button onclick="openEditCollectionModal('${c.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-indigo-300 hover:bg-indigo-500/10 transition-colors" title="Edit Collection">
+                                            <i data-lucide="pencil" class="w-4 h-4"></i>
+                                        </button>
+                                        <button onclick="deleteCollection('${c.id}')" class="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition-colors" title="Delete Collection">
+                                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                        </button>
+                                    </div>
                                 ` : ''}
                             </div>
                         </div>
@@ -2283,6 +2288,8 @@
             if (!isAdminRole()) return;
             const trip = getActiveTrip();
             if (!trip) return;
+            document.getElementById('collection-modal-title').textContent = 'Record Money Collection';
+            document.getElementById('edit-collection-id').value = '';
             const select = document.getElementById('col-member-id');
             select.innerHTML = (trip.roster || []).map(r => {
                 const m = getMemberById(r.memberId);
@@ -2291,8 +2298,52 @@
             if (preselectMemberId) select.value = preselectMemberId;
             document.getElementById('col-amount').value = '';
             document.getElementById('col-deduct').value = '0';
+            document.getElementById('col-method').value = 'Cash';
             document.getElementById('col-date').value = new Date().toISOString().split('T')[0];
             document.getElementById('col-note').value = '';
+            openModal('collection-modal');
+        }
+
+        function openEditCollectionModal(colId) {
+            if (!isAdminRole()) return;
+            const trip = getActiveTrip();
+            if (!trip) return;
+            const col = (trip.collections || []).find(c => c.id === colId);
+            if (!col) return;
+
+            document.getElementById('collection-modal-title').textContent = 'Edit Money Collection';
+            document.getElementById('edit-collection-id').value = col.id;
+
+            const select = document.getElementById('col-member-id');
+            let optionsHtml = (trip.roster || []).map(r => {
+                const m = getMemberById(r.memberId);
+                return `<option value="${m.id}">${m.name}</option>`;
+            }).join('');
+
+            // Ensure special entries like Trip Pool (Carry Forward) or non-roster members remain selectable
+            const hasMemberInOptions = (trip.roster || []).some(r => r.memberId === col.memberId);
+            if (!hasMemberInOptions && col.memberId) {
+                const specialMem = getMemberById(col.memberId);
+                optionsHtml = `<option value="${specialMem.id}">${specialMem.name}</option>` + optionsHtml;
+            }
+            select.innerHTML = optionsHtml;
+            select.value = col.memberId;
+
+            document.getElementById('col-amount').value = col.amount;
+            document.getElementById('col-deduct').value = col.deduct || 0;
+
+            const methodSelect = document.getElementById('col-method');
+            const existingMethod = col.method || 'Cash';
+            if (!Array.from(methodSelect.options).some(o => o.value === existingMethod)) {
+                const opt = document.createElement('option');
+                opt.value = existingMethod;
+                opt.textContent = existingMethod;
+                methodSelect.appendChild(opt);
+            }
+            methodSelect.value = existingMethod;
+
+            document.getElementById('col-date').value = col.date || new Date().toISOString().split('T')[0];
+            document.getElementById('col-note').value = col.note || '';
             openModal('collection-modal');
         }
 
@@ -2302,6 +2353,7 @@
             const trip = getActiveTrip();
             if (!trip) return;
 
+            const editId = document.getElementById('edit-collection-id').value;
             const memberId = document.getElementById('col-member-id').value;
             const amount = parseFloat(document.getElementById('col-amount').value);
             const deduct = parseFloat(document.getElementById('col-deduct').value) || 0;
@@ -2312,20 +2364,50 @@
             if (!memberId || isNaN(amount)) return;
 
             trip.collections = trip.collections || [];
-            trip.collections.unshift({
-                id: 'col_' + Date.now(),
-                memberId,
-                amount,
-                deduct,
-                method,
-                date,
-                note
-            });
+
+            if (editId) {
+                const idx = trip.collections.findIndex(c => c.id === editId);
+                if (idx !== -1) {
+                    const oldCol = trip.collections[idx];
+                    trip.collections[idx] = {
+                        ...oldCol,
+                        memberId,
+                        amount,
+                        deduct,
+                        method,
+                        date,
+                        note
+                    };
+
+                    // Keep linked surplus transfer in sync if editing a pool-to-pool transfer
+                    if (oldCol.transferId && oldCol.memberId === 'pool_surplus') {
+                        for (const t of state.trips) {
+                            if (t.id === trip.id) continue;
+                            const linked = (t.collections || []).find(c => c.transferId === oldCol.transferId);
+                            if (linked) {
+                                linked.amount = amount >= 0 ? -Math.abs(amount) : Math.abs(amount);
+                                linked.date = date;
+                                await saveTripToFirestore(t);
+                            }
+                        }
+                    }
+                }
+            } else {
+                trip.collections.unshift({
+                    id: 'col_' + Date.now(),
+                    memberId,
+                    amount,
+                    deduct,
+                    method,
+                    date,
+                    note
+                });
+            }
 
             await saveTripToFirestore(trip);
             closeModal('collection-modal');
             renderAll();
-            showToast('Collection saved!');
+            showToast(editId ? 'Collection updated!' : 'Collection saved!');
         }
 
         async function deleteCollection(colId) {
@@ -2954,6 +3036,7 @@
         window.toggleMemberAbsent = toggleMemberAbsent;
         window.removeMemberFromRoster = removeMemberFromRoster;
         window.openRecordCollectionModal = openRecordCollectionModal;
+        window.openEditCollectionModal = openEditCollectionModal;
         window.handleSaveCollection = handleSaveCollection;
         window.deleteCollection = deleteCollection;
         window.markSettlementPaid = markSettlementPaid;
