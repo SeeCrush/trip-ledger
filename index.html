@@ -1507,6 +1507,21 @@
                 }
             });
 
+            // Account for direct settlements & pool reimbursements when calculating remaining Pool cash & Unsettled Out-of-Pocket
+            let directReimbursed = 0;
+            let poolReimbursed = 0;
+            collections.forEach(c => {
+                const amt = Number(c.amount) || 0;
+                if (c.method === 'Direct Settlement' && amt > 0) {
+                    directReimbursed += amt;
+                } else if (c.method === 'Pool Reimbursement' && amt < 0) {
+                    poolReimbursed += Math.abs(amt);
+                }
+            });
+
+            const totalOutOfPocket = totalExpenses - poolExpenses;
+            const unsettledOutOfPocket = Math.max(0, Math.round((totalOutOfPocket - directReimbursed - poolReimbursed) * 100) / 100);
+
             const activeRoster = roster.filter(r => !r.absent);
             const activeCount = activeRoster.length;
             const perHeadShare = activeCount > 0 ? totalExpenses / activeCount : 0;
@@ -1546,7 +1561,15 @@
                 .map(m => ({ id: m.memberId, name: m.member.name, amount: m.balance }))
                 .sort((a, b) => b.amount - a.amount);
 
-            const poolCashRemaining = Math.round((totalCollected - poolExpenses - transferredOut) * 100) / 100;
+            // Actual cash in the pool: money collected (excluding direct peer-to-peer transfers) minus pool expenses, pool reimbursements, and transfers out
+            const cashIntoPool = collections.reduce((sum, c) => {
+                if (c.method === 'Direct Settlement' || c.method === 'Settlement Refund' || c.method === 'Pool Reimbursement') {
+                    return sum;
+                }
+                return sum + (Number(c.amount) || 0);
+            }, 0);
+            const rawPoolCash = Math.round((cashIntoPool - poolExpenses - poolReimbursed - transferredOut) * 100) / 100;
+            const poolCashRemaining = Math.abs(rawPoolCash) <= 0.5 ? 0 : rawPoolCash;
 
             const settlements = [];
             let i = 0, j = 0;
@@ -1587,6 +1610,8 @@
             return {
                 totalExpenses,
                 poolExpenses,
+                totalOutOfPocket,
+                unsettledOutOfPocket,
                 totalCollected,
                 totalDeductions,
                 transferredOut,
@@ -1736,8 +1761,8 @@
                             <i data-lucide="hand-coins" class="w-4 h-4"></i>
                         </div>
                     </div>
-                    <div class="font-display text-lg sm:text-2xl font-bold text-amber-300">${formatLKR(metrics.totalExpenses - metrics.poolExpenses)}</div>
-                    <p class="text-[11px] text-slate-500 mt-1">Paid directly by individuals</p>
+                    <div class="font-display text-lg sm:text-2xl font-bold ${metrics.unsettledOutOfPocket > 0 ? 'text-amber-300' : 'text-emerald-400'}">${formatLKR(metrics.unsettledOutOfPocket)}</div>
+                    <p class="text-[11px] text-slate-500 mt-1">${metrics.unsettledOutOfPocket > 0 ? `Pending reimbursement (Total: ${formatLKR(metrics.totalOutOfPocket)})` : `All direct bills settled (Total: ${formatLKR(metrics.totalOutOfPocket)})`}</p>
                 </div>
             `;
         }
