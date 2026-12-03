@@ -161,11 +161,11 @@
                     <i data-lucide="shield-alert" class="w-4 h-4"></i>
                     <span>Super Admin PIN Recovery</span>
                 </div>
-                <p class="text-[11px] text-slate-400">Enter your Secret Recovery Word (Default: <strong class="text-white">LPE</strong>) to reset Super Admin PIN back to <strong class="text-white">6565</strong>.</p>
+                <p class="text-[11px] text-slate-400">Enter your <strong class="text-slate-200">Secret Recovery Word</strong> to verify your identity and reset the Super Admin PIN.</p>
                 <form onsubmit="handleRecoverSuperPin(event)" class="space-y-2.5">
-                    <input type="text" id="recovery-word-input" required placeholder="Secret Recovery Word" class="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-amber-500">
+                    <input type="password" id="recovery-word-input" required placeholder="Enter Secret Recovery Word" class="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-amber-500">
                     <button type="submit" class="w-full py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold">
-                        Reset Super Admin PIN to 6565
+                        Reset Super Admin PIN
                     </button>
                 </form>
             </div>
@@ -1251,7 +1251,7 @@
             await saveAuthSettingsToFirestore();
             document.getElementById('recovery-word-input').value = '';
             document.getElementById('recovery-panel').classList.add('hidden');
-            showToast('Super Admin PIN reset to 6565!');
+            showToast('Super Admin PIN has been reset to default!');
         }
 
         function openPinManagerModal() {
