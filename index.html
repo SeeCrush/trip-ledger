@@ -636,14 +636,18 @@
                     <label class="block text-xs font-medium text-slate-400 mb-1">Full Name</label>
                     <input type="text" id="dir-name" required placeholder="e.g., Kasun Perera" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white">
                 </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1">Nickname</label>
+                    <input type="text" id="dir-nickname" placeholder="e.g., Kassa" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white">
+                </div>
                 <div class="grid grid-cols-2 gap-3">
                     <div>
-                        <label class="block text-xs font-medium text-slate-400 mb-1">Nickname</label>
-                        <input type="text" id="dir-nickname" placeholder="e.g., Kassa" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white">
+                        <label class="block text-xs font-medium text-slate-400 mb-1">NIC Number</label>
+                        <input type="text" id="dir-nic" placeholder="e.g., 921541376V" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white">
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-slate-400 mb-1">Phone / NIC</label>
-                        <input type="text" id="dir-phone" placeholder="Optional" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white">
+                        <label class="block text-xs font-medium text-slate-400 mb-1">Phone Number</label>
+                        <input type="tel" id="dir-phone" placeholder="e.g., 0771234567" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white">
                     </div>
                 </div>
                 <div>
@@ -1842,18 +1846,31 @@
             const search = (document.getElementById('directory-search')?.value || '').toLowerCase();
             const canEdit = isAdminRole();
             const filtered = state.directory.filter(m =>
-                m.name.toLowerCase().includes(search) || (m.nickname || '').toLowerCase().includes(search)
+                m.name.toLowerCase().includes(search) ||
+                (m.nickname || '').toLowerCase().includes(search) ||
+                (m.nic || '').toLowerCase().includes(search) ||
+                (m.phone || '').toLowerCase().includes(search)
             );
 
-            container.innerHTML = filtered.map(m => `
+            container.innerHTML = filtered.map(m => {
+                // Backward compatibility if NIC was previously stored in phone field
+                const isOldNic = !m.nic && m.phone && /[vVxX]$/.test(m.phone.trim());
+                const displayNic = m.nic || (isOldNic ? m.phone : '');
+                const displayPhone = isOldNic ? '' : (m.phone || '');
+
+                return `
                 <div class="glass-card rounded-2xl p-4 border border-slate-800/80 flex items-center justify-between gap-3">
                     <div class="flex items-center gap-3 min-w-0">
                         <div class="w-10 h-10 rounded-xl bg-gradient-to-br ${m.color || 'from-indigo-500 to-violet-600'} flex items-center justify-center font-bold text-white text-sm shrink-0">
                             ${m.name.substring(0, 2).toUpperCase()}
                         </div>
-                        <div class="min-w-0">
+                        <div class="min-w-0 space-y-0.5">
                             <h4 class="font-semibold text-white text-sm truncate">${m.name}</h4>
-                            <p class="text-xs text-slate-400 truncate">${m.nickname || 'Crew Member'} ${m.phone ? '• ' + m.phone : ''}</p>
+                            <p class="text-xs text-slate-400 truncate">${m.nickname || 'Crew Member'}</p>
+                            <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+                                ${displayNic ? `<span class="text-[10px] px-2 py-0.5 rounded-md bg-slate-800/90 text-slate-300 border border-slate-700/80">NIC: ${displayNic}</span>` : ''}
+                                ${displayPhone ? `<a href="tel:${displayPhone}" class="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-300 border border-emerald-500/25 hover:bg-emerald-500/20"><i data-lucide="phone" class="w-2.5 h-2.5"></i>${displayPhone}</a>` : ''}
+                            </div>
                         </div>
                     </div>
                     ${canEdit ? `
@@ -1867,7 +1884,8 @@
                         </div>
                     ` : ''}
                 </div>
-            `).join('');
+            `;
+            }).join('');
             if (window.lucide) lucide.createIcons();
         }
 
@@ -2248,14 +2266,17 @@
             document.getElementById('edit-dir-member-id').value = memberId;
             if (memberId) {
                 const m = getMemberById(memberId);
+                const isOldNic = !m.nic && m.phone && /[vVxX]$/.test(m.phone.trim());
                 document.getElementById('dir-modal-title').textContent = 'Edit Crew Member';
                 document.getElementById('dir-name').value = m.name;
                 document.getElementById('dir-nickname').value = m.nickname || '';
-                document.getElementById('dir-phone').value = m.phone || '';
+                document.getElementById('dir-nic').value = m.nic || (isOldNic ? m.phone : '');
+                document.getElementById('dir-phone').value = isOldNic ? '' : (m.phone || '');
             } else {
                 document.getElementById('dir-modal-title').textContent = 'Add New Crew Member';
                 document.getElementById('dir-name').value = '';
                 document.getElementById('dir-nickname').value = '';
+                document.getElementById('dir-nic').value = '';
                 document.getElementById('dir-phone').value = '';
             }
             openModal('directory-member-modal');
@@ -2503,6 +2524,7 @@
             const editId = document.getElementById('edit-dir-member-id').value;
             const name = document.getElementById('dir-name').value.trim();
             const nickname = document.getElementById('dir-nickname').value.trim();
+            const nic = document.getElementById('dir-nic').value.trim();
             const phone = document.getElementById('dir-phone').value.trim();
             const color = document.querySelector('input[name="dir-color"]:checked')?.value || 'from-indigo-500 to-violet-600';
 
@@ -2511,7 +2533,7 @@
             if (editId) {
                 const idx = state.directory.findIndex(m => m.id === editId);
                 if (idx !== -1) {
-                    state.directory[idx] = { ...state.directory[idx], name, nickname, phone, color };
+                    state.directory[idx] = { ...state.directory[idx], name, nickname, nic, phone, color };
                     saveDirectoryMemberToFirestore(state.directory[idx]);
                 }
                 showToast(`Updated ${name}`);
@@ -2520,6 +2542,7 @@
                     id: 'mem_' + Date.now(),
                     name,
                     nickname,
+                    nic,
                     phone,
                     color
                 };
