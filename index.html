@@ -1575,9 +1575,16 @@
                 .filter(c => (Number(c.amount) || 0) < 0)
                 .reduce((s, c) => s + Math.abs(Number(c.amount) || 0), 0);
 
+            // Pool-only Carry Forward In (not tied to an individual member) reduces the net expenses crew must split
+            const poolCarryForwardIn = collections
+                .filter(c => c.memberId === 'pool_surplus' && (Number(c.amount) || 0) > 0)
+                .reduce((s, c) => s + (Number(c.amount) || 0), 0);
+
+            const netExpensesForCrew = Math.max(0, totalExpenses - poolCarryForwardIn);
+
             const activeMembers = roster.filter(r => !r.absent);
             const activeCount = activeMembers.length;
-            const perHeadShare = activeCount > 0 ? totalExpenses / activeCount : 0;
+            const perHeadShare = activeCount > 0 ? netExpensesForCrew / activeCount : 0;
 
             const memberStats = roster.map(r => {
                 const mem = getMemberById(r.memberId);
@@ -1693,6 +1700,8 @@
 
             return {
                 totalExpenses,
+                netExpensesForCrew,
+                poolCarryForwardIn,
                 totalCollected,
                 poolExpenses,
                 outOfPocketTotal,
@@ -1830,6 +1839,7 @@
                     <div>
                         <div class="font-display text-lg sm:text-2xl font-extrabold text-indigo-300">${formatLKR(metrics.perHeadShare)}</div>
                         <div class="text-[11px] text-slate-500 mt-0.5">Split across ${metrics.activeCount} active crew</div>
+                        ${metrics.poolCarryForwardIn > 0 ? `<div class="text-[10px] text-emerald-400 mt-0.5">After ${formatLKR(metrics.poolCarryForwardIn)} carry-forward</div>` : ''}
                     </div>
                 </div>
 
