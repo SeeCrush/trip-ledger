@@ -345,7 +345,7 @@
                             <option value="Other">Other</option>
                         </select>
                     </div>
-                    <button onclick="openModal('add-expense-modal')" class="admin-only hidden px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 shadow-lg shadow-indigo-500/25 transition-all">
+                    <button onclick="openAddExpenseModal()" class="admin-only hidden px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 shadow-lg shadow-indigo-500/25 transition-all">
                         <i data-lucide="plus-circle" class="w-4 h-4"></i>
                         <span>Add Expense</span>
                     </button>
@@ -530,15 +530,15 @@
             </div>
         </div>
     </div>
-
-    <!-- 1. Add Expense Modal -->
+    <!-- 1. Add / Edit Expense Modal -->
     <div id="add-expense-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
         <div class="glass-card w-full max-w-md rounded-3xl border border-slate-800 p-6 space-y-4 animate-fade-up">
             <div class="flex items-center justify-between">
-                <h3 class="font-display text-lg font-bold text-white">Add Trip Expense</h3>
+                <h3 id="expense-modal-title" class="font-display text-lg font-bold text-white">Add Trip Expense</h3>
                 <button onclick="closeModal('add-expense-modal')" class="p-1.5 rounded-lg text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
-            <form onsubmit="handleAddExpense(event)" class="space-y-3.5">
+            <form onsubmit="handleSaveExpense(event)" class="space-y-3.5">
+                <input type="hidden" id="edit-expense-id">
                 <div>
                     <label class="block text-xs font-medium text-slate-400 mb-1">Expense Detail</label>
                     <input type="text" id="exp-title" required placeholder="e.g., Dinner, Liquor, Villa" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500">
@@ -569,7 +569,7 @@
                     <label class="block text-xs font-medium text-slate-400 mb-1">Note (Optional)</label>
                     <input type="text" id="exp-note" placeholder="Extra details..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500">
                 </div>
-                <button type="submit" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm shadow-lg shadow-indigo-500/25">
+                <button type="submit" id="expense-submit-btn" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm shadow-lg shadow-indigo-500/25">
                     Save Expense
                 </button>
             </form>
@@ -1928,9 +1928,14 @@
                         <div class="flex items-center gap-3 shrink-0">
                             <span class="font-display font-bold text-white text-sm sm:text-base">${formatLKR(exp.amount)}</span>
                             ${canEdit ? `
-                                <button onclick="deleteExpense('${exp.id}')" class="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition-colors" title="Delete Expense">
-                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
-                                </button>
+                                <div class="flex items-center gap-1">
+                                    <button onclick="openEditExpenseModal('${exp.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-indigo-300 hover:bg-indigo-500/10 transition-colors" title="Edit Expense">
+                                        <i data-lucide="pencil" class="w-4 h-4"></i>
+                                    </button>
+                                    <button onclick="deleteExpense('${exp.id}')" class="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition-colors" title="Delete Expense">
+                                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                    </button>
+                                </div>
                             ` : ''}
                         </div>
                     </div>
@@ -2175,12 +2180,74 @@
         // ==========================================
         // CRUD & SETTLEMENT ACTIONS
         // ==========================================
-        async function handleAddExpense(e) {
+        function populateExpensePaidByOptions(trip, selectedVal) {
+            const paidBySelect = document.getElementById('exp-paid-by');
+            if (!paidBySelect || !trip) return;
+            let optionsHtml = `<option value="pool">Collected Pool (එකතු කළ මුදලින්)</option>` +
+                (trip.roster || []).map(r => {
+                    const m = getMemberById(r.memberId);
+                    return `<option value="${m.id}">${m.name}${m.nickname ? ` (${m.nickname})` : ''}</option>`;
+                }).join('');
+
+            if (selectedVal && selectedVal !== 'pool' && !(trip.roster || []).some(r => r.memberId === selectedVal)) {
+                const extraMem = getMemberById(selectedVal);
+                optionsHtml += `<option value="${extraMem.id}">${extraMem.name}</option>`;
+            }
+            paidBySelect.innerHTML = optionsHtml;
+            paidBySelect.value = selectedVal || 'pool';
+        }
+
+        function openAddExpenseModal() {
+            if (!isAdminRole()) return;
+            const trip = getActiveTrip();
+            if (!trip) return;
+
+            document.getElementById('expense-modal-title').textContent = 'Add Trip Expense';
+            document.getElementById('expense-submit-btn').textContent = 'Save Expense';
+            document.getElementById('edit-expense-id').value = '';
+            document.getElementById('exp-title').value = '';
+            document.getElementById('exp-amount').value = '';
+            document.getElementById('exp-category').value = 'Drinks & Liquor';
+            document.getElementById('exp-note').value = '';
+            populateExpensePaidByOptions(trip, 'pool');
+            openModal('add-expense-modal');
+        }
+
+        function openEditExpenseModal(expId) {
+            if (!isAdminRole()) return;
+            const trip = getActiveTrip();
+            if (!trip) return;
+            const exp = (trip.expenses || []).find(e => e.id === expId);
+            if (!exp) return;
+
+            document.getElementById('expense-modal-title').textContent = 'Edit Trip Expense';
+            document.getElementById('expense-submit-btn').textContent = 'Update Expense';
+            document.getElementById('edit-expense-id').value = exp.id;
+            document.getElementById('exp-title').value = exp.title || '';
+            document.getElementById('exp-amount').value = exp.amount;
+
+            const catSelect = document.getElementById('exp-category');
+            const existingCat = exp.category || 'Other';
+            if (!Array.from(catSelect.options).some(o => o.value === existingCat)) {
+                const opt = document.createElement('option');
+                opt.value = existingCat;
+                opt.textContent = existingCat;
+                catSelect.appendChild(opt);
+            }
+            catSelect.value = existingCat;
+
+            populateExpensePaidByOptions(trip, exp.paidBy || 'pool');
+            document.getElementById('exp-note').value = exp.note || '';
+            openModal('add-expense-modal');
+        }
+
+        async function handleSaveExpense(e) {
             e.preventDefault();
             if (!isAdminRole()) return;
             const trip = getActiveTrip();
             if (!trip) return;
 
+            const editId = document.getElementById('edit-expense-id').value;
             const title = document.getElementById('exp-title').value.trim();
             const amount = parseFloat(document.getElementById('exp-amount').value);
             const category = document.getElementById('exp-category').value;
@@ -2190,20 +2257,34 @@
             if (!title || isNaN(amount) || amount <= 0) return;
 
             trip.expenses = trip.expenses || [];
-            trip.expenses.unshift({
-                id: 'exp_' + Date.now(),
-                title,
-                amount,
-                category,
-                paidBy,
-                note
-            });
+            if (editId) {
+                const idx = trip.expenses.findIndex(item => item.id === editId);
+                if (idx !== -1) {
+                    trip.expenses[idx] = {
+                        ...trip.expenses[idx],
+                        title,
+                        amount,
+                        category,
+                        paidBy,
+                        note
+                    };
+                }
+            } else {
+                trip.expenses.unshift({
+                    id: 'exp_' + Date.now(),
+                    title,
+                    amount,
+                    category,
+                    paidBy,
+                    note
+                });
+            }
 
             await saveTripToFirestore(trip);
             e.target.reset();
             closeModal('add-expense-modal');
             renderAll();
-            showToast('Expense added!');
+            showToast(editId ? 'Expense updated!' : 'Expense added!');
         }
 
         async function deleteExpense(expId) {
@@ -3038,7 +3119,9 @@
         window.toggleRosterSection = toggleRosterSection;
         window.openModal = openModal;
         window.closeModal = closeModal;
-        window.handleAddExpense = handleAddExpense;
+        window.openAddExpenseModal = openAddExpenseModal;
+        window.openEditExpenseModal = openEditExpenseModal;
+        window.handleSaveExpense = handleSaveExpense;
         window.deleteExpense = deleteExpense;
         window.openSelectRosterModal = openSelectRosterModal;
         window.handleQuickAddMemberToRoster = handleQuickAddMemberToRoster;
