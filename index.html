@@ -1494,6 +1494,16 @@
         }
 
         function getMemberById(id) {
+            if (id === 'pool_surplus' || id === 'pool') {
+                return {
+                    id: 'pool_surplus',
+                    name: 'Trip Pool (Carry Forward)',
+                    nickname: 'Pool Transfer',
+                    nic: '',
+                    phone: '',
+                    color: 'from-amber-500 to-orange-600'
+                };
+            }
             return state.directory.find(m => m.id === id) || {
                 id,
                 name: id ? id.replace(/^mem_/, '').replace(/_/g, ' ') : 'Unknown',
@@ -2458,44 +2468,44 @@
             const today = new Date().toISOString().split('T')[0];
             const transferId = `xfer_${Date.now()}`;
 
-            // 1. Deduct from source trip (pro-rata across positive balance members or pool)
-            const sourceMetrics = calculateTripMetrics(sourceTrip);
-            const positiveMembers = sourceMetrics.memberStats.filter(ms => ms.balance > 0.5);
-            const totalPositive = positiveMembers.reduce((s, ms) => s + ms.balance, 0);
-
             sourceTrip.collections = sourceTrip.collections || [];
-            if (totalPositive > 0) {
-                positiveMembers.forEach((ms, idx) => {
-                    const share = (ms.balance / totalPositive) * amount;
+            targetTrip.collections = targetTrip.collections || [];
+            const activeCrew = (targetTrip.roster || []).filter(r => !r.absent);
+
+            if (allocation === 'SPLIT_CREW' && activeCrew.length > 0) {
+                // 1. Deduct pro-rata from source trip positive-balance members
+                const sourceMetrics = calculateTripMetrics(sourceTrip);
+                const positiveMembers = sourceMetrics.memberStats.filter(ms => ms.balance > 0.5);
+                const totalPositive = positiveMembers.reduce((s, ms) => s + ms.balance, 0);
+
+                if (totalPositive > 0) {
+                    positiveMembers.forEach((ms, idx) => {
+                        const share = (ms.balance / totalPositive) * amount;
+                        sourceTrip.collections.unshift({
+                            id: `col_${transferId}_out_${idx}`,
+                            transferId,
+                            memberId: ms.memberId,
+                            amount: -Number(share.toFixed(2)),
+                            deduct: 0,
+                            method: 'Carry Forward Out',
+                            date: today,
+                            note: `Transferred to ${targetTrip.title}`
+                        });
+                    });
+                } else {
                     sourceTrip.collections.unshift({
-                        id: `col_${transferId}_out_${idx}`,
+                        id: `col_${transferId}_out_0`,
                         transferId,
-                        memberId: ms.memberId,
-                        amount: -Number(share.toFixed(2)),
+                        memberId: 'pool_surplus',
+                        amount: -amount,
                         deduct: 0,
                         method: 'Carry Forward Out',
                         date: today,
                         note: `Transferred to ${targetTrip.title}`
                     });
-                });
-            } else {
-                const fallbackId = (sourceTrip.roster && sourceTrip.roster[0]?.memberId) || 'mem_crew_pool';
-                sourceTrip.collections.unshift({
-                    id: `col_${transferId}_out_0`,
-                    transferId,
-                    memberId: fallbackId,
-                    amount: -amount,
-                    deduct: 0,
-                    method: 'Carry Forward Out',
-                    date: today,
-                    note: `Transferred to ${targetTrip.title}`
-                });
-            }
+                }
 
-            // 2. Add into target trip
-            targetTrip.collections = targetTrip.collections || [];
-            const activeCrew = (targetTrip.roster || []).filter(r => !r.absent);
-            if (allocation === 'SPLIT_CREW' && activeCrew.length > 0) {
+                // 2. Credit equally across target trip active crew
                 const perMember = amount / activeCrew.length;
                 activeCrew.forEach((r, idx) => {
                     targetTrip.collections.unshift({
@@ -2510,11 +2520,22 @@
                     });
                 });
             } else {
-                const poolId = (targetTrip.roster && targetTrip.roster[0]?.memberId) || 'mem_crew_pool';
+                // Pool-only transfer: Single clean Pool entry on both trips without touching any individual member
+                sourceTrip.collections.unshift({
+                    id: `col_${transferId}_out_0`,
+                    transferId,
+                    memberId: 'pool_surplus',
+                    amount: -amount,
+                    deduct: 0,
+                    method: 'Carry Forward Out',
+                    date: today,
+                    note: `Transferred to ${targetTrip.title}`
+                });
+
                 targetTrip.collections.unshift({
                     id: `col_${transferId}_in_0`,
                     transferId,
-                    memberId: poolId,
+                    memberId: 'pool_surplus',
                     amount: amount,
                     deduct: 0,
                     method: 'Carry Forward In',
