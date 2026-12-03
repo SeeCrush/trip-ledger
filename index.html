@@ -433,15 +433,21 @@
                         <i data-lucide="search" class="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
                         <input type="text" id="directory-search" oninput="renderDirectory()" placeholder="Search all friends..." class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-900/90 border border-slate-800 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500">
                     </div>
-                    <div class="admin-only hidden flex items-center gap-2">
-                        <button onclick="confirmResetData()" class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold flex items-center gap-1.5">
-                            <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
-                            <span>Sync Sheet Defaults</span>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button onclick="copyAllMembersWhatsApp()" class="px-3.5 py-2.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 text-xs font-semibold flex items-center gap-1.5 transition-all">
+                            <i data-lucide="share-2" class="w-4 h-4"></i>
+                            <span>Copy All for WhatsApp</span>
                         </button>
-                        <button onclick="openDirectoryMemberModal()" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-semibold flex items-center gap-1.5 shadow-lg shadow-indigo-500/25">
-                            <i data-lucide="user-plus" class="w-4 h-4"></i>
-                            <span>Add Member</span>
-                        </button>
+                        <div class="admin-only hidden flex items-center gap-2">
+                            <button onclick="confirmResetData()" class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold flex items-center gap-1.5">
+                                <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                                <span>Sync Sheet Defaults</span>
+                            </button>
+                            <button onclick="openDirectoryMemberModal()" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-semibold flex items-center gap-1.5 shadow-lg shadow-indigo-500/25">
+                                <i data-lucide="user-plus" class="w-4 h-4"></i>
+                                <span>Add Member</span>
+                            </button>
+                        </div>
                     </div>
                 </div>
 
@@ -1873,16 +1879,16 @@
                             </div>
                         </div>
                     </div>
-                    ${canEdit ? `
-                        <div class="flex items-center gap-1 shrink-0">
+                    <div class="flex items-center gap-1 shrink-0">
+                        ${canEdit ? `
                             <button onclick="openDirectoryMemberModal('${m.id}')" class="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">
                                 <i data-lucide="pencil" class="w-4 h-4"></i>
                             </button>
                             <button onclick="deleteDirectoryMember('${m.id}')" class="p-2 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10">
                                 <i data-lucide="trash-2" class="w-4 h-4"></i>
                             </button>
-                        </div>
-                    ` : ''}
+                        ` : ''}
+                    </div>
                 </div>
             `;
             }).join('');
@@ -2333,6 +2339,53 @@
             showToast('WhatsApp Summary copied to clipboard!');
         }
 
+        function formatMemberWhatsAppLine(m, index = null) {
+            const isOldNic = !m.nic && m.phone && /[vVxX]$/.test(m.phone.trim());
+            const displayNic = m.nic || (isOldNic ? m.phone : '');
+            const displayPhone = isOldNic ? '' : (m.phone || '');
+
+            const prefix = index !== null ? `${index + 1}. ` : '';
+            let line = `${prefix}*${m.name}*`;
+            if (m.nickname) line += ` (${m.nickname})`;
+            if (displayNic) line += `\n   🪪 NIC: \`${displayNic}\``;
+            if (displayPhone) line += `\n   📞 Phone: ${displayPhone}`;
+            if (!displayNic && !displayPhone) line += `\n   ℹ️ No NIC / Phone saved`;
+            return line;
+        }
+
+        function copySingleMemberWhatsApp(memberId) {
+            const m = getMemberById(memberId);
+            if (!m) return;
+        }
+
+        function copyAllMembersWhatsApp() {
+            const search = (document.getElementById('directory-search')?.value || '').toLowerCase();
+            const list = state.directory.filter(m =>
+                m.name.toLowerCase().includes(search) ||
+                (m.nickname || '').toLowerCase().includes(search) ||
+                (m.nic || '').toLowerCase().includes(search) ||
+                (m.phone || '').toLowerCase().includes(search)
+            );
+
+            if (list.length === 0) {
+                showToast('No members found to copy!');
+                return;
+            }
+
+            let text = `*👥 CAMPUS සෙට් එක - CREW DIRECTORY (${list.length})*\n`;
+            text += `━━━━━━━━━━━━━━━━━━━━\n\n`;
+            text += list.map((m, idx) => formatMemberWhatsAppLine(m, idx)).join('\n\n');
+
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            document.body.appendChild(textarea);
+            textarea.select();
+            document.execCommand('copy');
+            document.body.removeChild(textarea);
+
+            showToast(`Copied ${list.length} members' details for WhatsApp!`);
+        }
+
         function selectTrip(tripId) {
             state.activeTripId = tripId;
             localStorage.setItem('campus_ledger_active_trip', tripId);
@@ -2616,6 +2669,8 @@
         window.handleUpdateTrip = handleUpdateTrip;
         window.confirmResetData = confirmResetData;
         window.copyWhatsAppSummary = copyWhatsAppSummary;
+        window.copySingleMemberWhatsApp = copySingleMemberWhatsApp;
+        window.copyAllMembersWhatsApp = copyAllMembersWhatsApp;
         window.renderExpenses = renderExpenses;
         window.renderDirectory = renderDirectory;
 
