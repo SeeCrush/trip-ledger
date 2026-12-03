@@ -1511,17 +1511,29 @@
             const activeCount = activeRoster.length;
             const perHeadShare = activeCount > 0 ? totalExpenses / activeCount : 0;
 
-            const memberStats = roster.map(r => {
+            const baseStats = roster.map(r => {
                 const member = getMemberById(r.memberId);
                 const memberCols = collections.filter(c => c.memberId === r.memberId);
                 const collected = memberCols.reduce((sum, c) => sum + (Number(c.amount) || 0), 0);
                 const deduct = memberCols.reduce((sum, c) => sum + (Number(c.deduct) || 0), 0);
                 const outOfPocket = outOfPocketByMember[r.memberId] || 0;
-                const totalContributed = collected + deduct + outOfPocket;
+                const baseContributed = collected + deduct + outOfPocket;
                 const share = r.absent ? 0 : perHeadShare;
-                const balance = totalContributed - share;
+                const baseBalance = baseContributed - share;
 
-                return { ...r, member, collected, deduct, outOfPocket, totalContributed, share, balance };
+                return { ...r, member, collected, deduct, outOfPocket, baseContributed, share, baseBalance };
+            });
+
+            // Deduct transferred-out surplus proportionally from members who had positive surplus ("Gets LKR...")
+            const totalPositiveSurplus = baseStats.reduce((sum, m) => sum + (m.baseBalance > 0 ? m.baseBalance : 0), 0);
+            const memberStats = baseStats.map(m => {
+                let transferredShare = 0;
+                if (transferredOut > 0 && totalPositiveSurplus > 0 && m.baseBalance > 0) {
+                    transferredShare = Math.round(((m.baseBalance / totalPositiveSurplus) * transferredOut) * 100) / 100;
+                }
+                const totalContributed = Math.round((m.baseContributed - transferredShare) * 100) / 100;
+                const balance = Math.round((m.baseBalance - transferredShare) * 100) / 100;
+                return { ...m, transferredShare, totalContributed, balance };
             });
 
             const debtors = memberStats
@@ -1685,17 +1697,6 @@
                     </div>
                     <div class="font-display text-lg sm:text-2xl font-bold text-emerald-400">${formatLKR(metrics.totalCollected)}</div>
                     <p class="text-[11px] text-slate-500 mt-1">Pool cash left: <span class="${poolStatusColor} font-semibold">${formatLKR(metrics.poolCashRemaining)}</span>${transferNote}</p>
-                </div>
-
-                <div class="glass-card rounded-2xl p-4 sm:p-5 border border-slate-800/80">
-                    <div class="flex items-center justify-between mb-2">
-                        <span class="text-xs font-medium text-slate-400">Funds Collected</span>
-                        <div class="w-8 h-8 rounded-lg bg-emerald-500/10 flex items-center justify-center text-emerald-400">
-                            <i data-lucide="wallet" class="w-4 h-4"></i>
-                        </div>
-                    </div>
-                    <div class="font-display text-lg sm:text-2xl font-bold text-emerald-400">${formatLKR(metrics.totalCollected)}</div>
-                    <p class="text-[11px] text-slate-500 mt-1">Pool cash left: <span class="${poolStatusColor} font-semibold">${formatLKR(metrics.poolCashRemaining)}</span></p>
                 </div>
 
                 <div class="glass-card rounded-2xl p-4 sm:p-5 border border-slate-800/80">
