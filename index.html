@@ -272,10 +272,10 @@
                                 <span class="w-7 h-7 rounded-xl bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
                                     <i data-lucide="compass" class="w-4 h-4"></i>
                                 </span>
-                                <span id="trip-dropdown-selected-label" class="truncate text-white font-semibold">Loading Trip...</span>
+                                <span id="trip-dropdown-selected-label" class="truncate text-white font-semibold">Syncing trips...</span>
                             </div>
                             <div class="flex items-center gap-2 shrink-0">
-                                <span id="trip-dropdown-count" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/15 text-indigo-300 border border-indigo-500/25">0</span>
+                                <span id="trip-dropdown-count" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/15 text-indigo-300 border border-indigo-500/25">...</span>
                                 <i id="trip-dropdown-chevron" data-lucide="chevron-down" class="w-4 h-4 text-slate-400 group-hover:text-indigo-300 transition-transform duration-200"></i>
                             </div>
                         </button>
@@ -1060,9 +1060,9 @@
         ];
 
         let state = {
-            directory: JSON.parse(JSON.stringify(INITIAL_DIRECTORY)),
-            trips: JSON.parse(JSON.stringify(INITIAL_TRIPS)),
-            activeTripId: localStorage.getItem('campus_ledger_active_trip') || 'ambewela-2026',
+            directory: [],
+            trips: [],
+            activeTripId: localStorage.getItem('campus_ledger_active_trip') || '',
             activeTab: 'expenses',
             role: localStorage.getItem('campus_ledger_role') || null, // 'super' | 'admin' | 'user'
             adminName: localStorage.getItem('campus_ledger_admin_name') || '',
@@ -1385,6 +1385,7 @@
                         state.trips = fetchedTrips;
                         if (!state.trips.some(t => t.id === state.activeTripId)) {
                             state.activeTripId = state.trips[0].id;
+                            localStorage.setItem('campus_ledger_active_trip', state.activeTripId);
                         }
                     }
                     tripsLoaded = true;
@@ -1408,6 +1409,8 @@
             } catch (err) {
                 console.error("Firebase Init Error:", err);
                 updateSyncBadge('error');
+                if (state.directory.length === 0) state.directory = JSON.parse(JSON.stringify(INITIAL_DIRECTORY));
+                if (state.trips.length === 0) state.trips = JSON.parse(JSON.stringify(INITIAL_TRIPS));
                 renderAll();
             }
         }
@@ -1870,7 +1873,19 @@
 
         function renderAll() {
             const trip = getActiveTrip();
-            if (!trip) return;
+            if (!trip) {
+                const kpiGrid = document.getElementById('kpi-grid');
+                if (kpiGrid) {
+                    kpiGrid.innerHTML = `
+                        <div class="col-span-full glass-card rounded-2xl p-8 border border-slate-800/80 flex flex-col items-center justify-center gap-3 text-center">
+                            <div class="w-8 h-8 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin"></div>
+                            <p class="text-xs sm:text-sm text-slate-400 font-medium">Loading your live trips from Firebase Cloud...</p>
+                        </div>
+                    `;
+                }
+                if (window.lucide) lucide.createIcons();
+                return;
+            }
             const metrics = calculateTripMetrics(trip);
 
             renderTripSwitcher();
@@ -2299,6 +2314,7 @@
 
         function selectTrip(tripId) {
             state.activeTripId = tripId;
+            localStorage.setItem('campus_ledger_active_trip', tripId);
             closeTripDropdown();
             renderAll();
         }
