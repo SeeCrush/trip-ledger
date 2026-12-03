@@ -1546,17 +1546,21 @@
                 .map(m => ({ id: m.memberId, name: m.member.name, amount: m.balance }))
                 .sort((a, b) => b.amount - a.amount);
 
+            const poolCashRemaining = Math.round((totalCollected - poolExpenses - transferredOut) * 100) / 100;
+
             const settlements = [];
             let i = 0, j = 0;
+            // 1. First match debtors directly with any members who overpaid out-of-pocket (creditors)
             while (i < debtors.length && j < creditors.length) {
                 const payAmt = Math.min(debtors[i].amount, creditors[j].amount);
                 if (payAmt > 0.5) {
                     settlements.push({
+                        type: 'peer',
                         fromId: debtors[i].id,
                         from: debtors[i].name,
                         toId: creditors[j].id,
                         to: creditors[j].name,
-                        amount: payAmt
+                        amount: Math.round(payAmt * 100) / 100
                     });
                 }
                 debtors[i].amount -= payAmt;
@@ -1565,13 +1569,28 @@
                 if (creditors[j].amount <= 0.5) j++;
             }
 
+            // 2. Any remaining debtors owe their balance into the Collected Pool (so the Pool reaches 0.00)
+            while (i < debtors.length) {
+                if (debtors[i].amount > 0.5) {
+                    settlements.push({
+                        type: 'pool',
+                        fromId: debtors[i].id,
+                        from: debtors[i].name,
+                        toId: 'pool',
+                        to: 'Collected Pool',
+                        amount: Math.round(debtors[i].amount * 100) / 100
+                    });
+                }
+                i++;
+            }
+
             return {
                 totalExpenses,
                 poolExpenses,
                 totalCollected,
                 totalDeductions,
                 transferredOut,
-                poolCashRemaining: totalCollected - poolExpenses - transferredOut,
+                poolCashRemaining,
                 activeCount,
                 perHeadShare,
                 memberStats,
@@ -1912,32 +1931,40 @@
                         <td class="py-3 px-3 text-right text-slate-300">${formatLKR(ms.totalContributed)}</td>
                         <td class="py-3 px-3 text-right text-slate-400">${formatLKR(ms.share)}</td>
                         <td class="py-3 px-3 text-right font-bold ${isSettled ? 'text-slate-400' : (isPositive ? 'text-emerald-400' : 'text-rose-400')}">
-                            ${isSettled ? 'Settled ✓' : ((isPositive ? 'Gets ' : 'Pays ') + formatLKR(Math.abs(ms.balance)))}
+                            ${isSettled ? 'Settled ✓' : (isPositive ? `Gets ${formatLKR(ms.balance)}` : `Pays ${formatLKR(Math.abs(ms.balance))}`)}
                         </td>
                     </tr>
                 `;
             }).join('');
 
-            if (metrics.settlements.length === 0) {
+            if (metrics.settlements.length === 0 && Math.abs(metrics.poolCashRemaining) <= 0.5) {
                 directContainer.innerHTML = `
                     <div class="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-xs sm:text-sm text-center">
-                        All accounts are balanced! No pending peer-to-peer transfers.
+                        All accounts are balanced! No pending peer-to-peer or pool transfers.
+                    </div>
+                `;
+            } else if (metrics.settlements.length === 0) {
+                directContainer.innerHTML = `
+                    <div class="p-4 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-300 text-xs sm:text-sm text-center">
+                        Pool cash remaining: <strong>${formatLKR(metrics.poolCashRemaining)}</strong>. No individual member balances pending.
                     </div>
                 `;
             } else {
                 const hasPoolSurplus = metrics.poolCashRemaining > 0.5;
                 directContainer.innerHTML = metrics.settlements.map(s => {
+                    const isPoolTarget = s.type === 'pool' || s.toId === 'pool';
                     const maxPoolPay = Math.min(s.amount, Math.max(0, metrics.poolCashRemaining));
                     return `
-                    <div class="p-3.5 rounded-xl bg-slate-900/90 border border-indigo-500/30 flex flex-wrap items-center justify-between gap-3">
+                    <div class="p-3.5 rounded-xl bg-slate-900/90 border ${isPoolTarget ? 'border-emerald-500/30' : 'border-indigo-500/30'} flex flex-wrap items-center justify-between gap-3">
                         <div class="flex items-center gap-2 text-xs sm:text-sm">
                             <span class="font-bold text-rose-300">${s.from}</span>
                             <i data-lucide="arrow-right" class="w-4 h-4 text-slate-500"></i>
-                            <span class="font-bold text-emerald-300">${s.to}</span>
+                            <span class="font-bold ${isPoolTarget ? 'text-indigo-300' : 'text-emerald-300'}">${s.to}</span>
+                            ${isPoolTarget ? '<span class="text-[10px] px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/25">Pool Balance</span>' : ''}
                         </div>
                         <div class="flex flex-wrap items-center gap-2 ml-auto">
                             <span class="font-display font-bold text-white text-sm sm:text-base mr-1">${formatLKR(s.amount)}</span>
-                            ${canEdit && hasPoolSurplus ? `
+                            ${canEdit && hasPoolSurplus && !isPoolTarget ? `
                                 <button type="button" onclick="reimburseFromPool('${s.toId}', ${Number(maxPoolPay.toFixed(2))})" title="Pay ${s.to} using leftover Pool cash" class="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30 text-xs font-semibold flex items-center gap-1.5 transition-all">
                                     <i data-lucide="wallet" class="w-3.5 h-3.5"></i>
                                     <span>Pay from Pool (${formatLKR(maxPoolPay)})</span>
@@ -2815,11 +2842,28 @@
             if (!trip || !fromId || !toId || amount <= 0) return;
 
             const fromMem = getMemberById(fromId);
-            const toMem = getMemberById(toId);
             const todayStr = new Date().toISOString().split('T')[0];
             const cleanAmt = Math.round(amount * 100) / 100;
 
             trip.collections = trip.collections || [];
+
+            if (toId === 'pool') {
+                trip.collections.unshift({
+                    id: 'col_pool_settle_' + Date.now(),
+                    memberId: fromId,
+                    amount: cleanAmt,
+                    deduct: 0,
+                    method: 'Pool Settlement',
+                    date: todayStr,
+                    note: 'Settled remaining share into Collected Pool'
+                });
+                saveTripToFirestore(trip);
+                renderAll();
+                showToast(`Recorded: ${fromMem.name} paid ${formatLKR(cleanAmt)} into Pool`);
+                return;
+            }
+
+            const toMem = getMemberById(toId);
             trip.collections.unshift(
                 {
                     id: 'col_settle_in_' + Date.now(),
