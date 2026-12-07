@@ -536,7 +536,7 @@ function renderTripDropdown() {
     if (countEl) countEl.textContent = `${state.trips.length} Trip${state.trips.length === 1 ? '' : 's'}`;
     if (labelEl) {
         labelEl.innerHTML = trip
-            ? `${trip.title} <span class="text-slate-400 font-normal text-xs ml-1">• ${(trip.date || '').replace('_', ' to ')}</span>`
+            ? `${trip.title} <span class="hidden sm:inline text-slate-400 font-normal text-xs ml-1">• ${(trip.date || '').replace('_', ' to ')}</span>`
             : 'No Trips Available';
     }
 
@@ -564,12 +564,12 @@ function renderTripDropdown() {
         menuEl.innerHTML = state.trips.map(t => {
             const isSelected = trip && t.id === trip.id;
             return `
-                <button type="button" onclick="selectTrip('${t.id}')" class="w-full px-3 py-2.5 rounded-xl flex items-center justify-between text-left transition-all ${isSelected ? 'bg-indigo-600/25 border border-indigo-500/40 text-white' : 'hover:bg-slate-900 text-slate-300'}">
+                <button type="button" onclick="selectTrip('${t.id}')" class="w-full px-3 py-2.5 rounded-xl flex items-center justify-between text-left transition-all ${isSelected ? 'bg-teal-600/25 border border-teal-500/40 text-white' : 'hover:bg-slate-900 text-slate-300'}">
                     <div class="min-w-0">
                         <div class="text-xs sm:text-sm font-semibold truncate">${t.title}</div>
                         <div class="text-[10px] text-slate-400">${(t.date || '').replace('_', ' to ')} • ${(t.roster || []).length} crew${t.location ? ` • 📍 ${t.location}` : ''}</div>
                     </div>
-                    ${isSelected ? '<i data-lucide="check" class="w-4 h-4 text-indigo-400 shrink-0"></i>' : ''}
+                    ${isSelected ? '<i data-lucide="check" class="w-4 h-4 text-teal-400 shrink-0"></i>' : ''}
                 </button>
             `;
         }).join('');
@@ -648,9 +648,9 @@ function renderKPIs() {
         <div class="glass-card rounded-2xl border border-slate-800/80 p-4 space-y-2">
             <div class="flex items-center justify-between">
                 <span class="text-xs font-medium text-slate-400">Per Head Share</span>
-                <span class="w-7 h-7 rounded-lg bg-indigo-500/15 text-indigo-400 flex items-center justify-center"><i data-lucide="users" class="w-4 h-4"></i></span>
+                <span class="w-7 h-7 rounded-lg bg-teal-500/15 text-teal-400 flex items-center justify-center"><i data-lucide="users" class="w-4 h-4"></i></span>
             </div>
-            <div class="font-display text-lg sm:text-2xl font-extrabold text-indigo-300">${formatCurrency(m.perHeadShare)}</div>
+            <div class="font-display text-lg sm:text-2xl font-extrabold text-teal-300">${formatCurrency(m.perHeadShare)}</div>
             <div class="text-[11px] text-slate-400">
                 Split across ${m.activeCount} active crew
                 ${m.poolOnlyCarryIn > 0 ? `<div class="text-emerald-400 mt-0.5">After ${formatCurrency(m.poolOnlyCarryIn)} carry-forward</div>` : ''}
@@ -708,7 +708,7 @@ function renderExpenses() {
                 <div class="flex items-center gap-2 shrink-0">
                     <span class="font-display font-bold text-white text-xs sm:text-sm">${formatCurrency(exp.amount)}</span>
                     <div class="admin-only ${isAdminRole() ? '' : 'hidden'} flex items-center gap-1">
-                        <button onclick="openEditExpenseModal('${exp.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-indigo-300 hover:bg-indigo-500/15 transition-colors" title="Edit Expense"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+                        <button onclick="openEditExpenseModal('${exp.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-teal-300 hover:bg-teal-500/15 transition-colors" title="Edit Expense"><i data-lucide="pencil" class="w-4 h-4"></i></button>
                         <button onclick="deleteExpense('${exp.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/15 transition-colors" title="Delete Expense"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
                     </div>
                 </div>
@@ -745,7 +745,7 @@ function renderCrewAndCollections() {
                 <div class="glass-card rounded-2xl border ${m.absent ? 'border-slate-800/50 opacity-60' : 'border-slate-800/80'} p-3.5 space-y-3">
                     <div class="flex items-center justify-between gap-2">
                         <div class="flex items-center gap-2.5 min-w-0">
-                            <div class="w-9 h-9 rounded-xl bg-gradient-to-br ${m.color || 'from-indigo-500 to-violet-600'} text-white font-display font-bold text-xs flex items-center justify-center shrink-0">${initials}</div>
+                            <div class="w-9 h-9 rounded-xl bg-gradient-to-br ${m.color || 'from-teal-500 to-cyan-600'} text-white font-display font-bold text-xs flex items-center justify-center shrink-0">${initials}</div>
                             <div class="min-w-0">
                                 <div class="text-xs sm:text-sm font-bold text-white truncate">${m.name}</div>
                                 <div class="text-[10px] font-semibold ${m.absent ? 'text-rose-400' : 'text-emerald-400'}">${m.absent ? 'Absent' : 'Attending'}</div>
@@ -761,7 +761,7 @@ function renderCrewAndCollections() {
                         <div><span class="text-slate-400 block">Direct Paid</span><span class="font-bold text-amber-300">${formatCurrency(m.directContrib)}</span></div>
                         <div class="text-right"><span class="text-slate-400 block">Net Balance</span><span class="font-bold ${m.netBalance >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${m.netBalance >= 0 ? '+' : ''}${formatCurrency(m.netBalance)}</span></div>
                     </div>
-                    <button onclick="openRecordCollectionModal('${m.memberId}')" class="admin-only ${isAdminRole() ? '' : 'hidden'} w-full py-1.5 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-500/25 text-[11px] font-semibold transition-all">+ Collect Money</button>
+                    <button onclick="openRecordCollectionModal('${m.memberId}')" class="admin-only ${isAdminRole() ? '' : 'hidden'} w-full py-1.5 rounded-xl bg-teal-500/15 hover:bg-teal-500/25 text-teal-300 border border-teal-500/25 text-[11px] font-semibold transition-all">+ Collect Money</button>
                 </div>
             `;
         }).join('');
@@ -788,7 +788,7 @@ function renderCrewAndCollections() {
                     <div class="flex items-center gap-2 shrink-0">
                         <span class="font-display font-bold text-xs sm:text-sm ${amt < 0 ? 'text-amber-400' : 'text-emerald-400'}">${formatCurrency(amt)}</span>
                         <div class="admin-only ${isAdminRole() ? '' : 'hidden'} flex items-center gap-1">
-                            <button onclick="openEditCollectionModal('${c.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-indigo-300 hover:bg-indigo-500/15" title="Edit Entry"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+                            <button onclick="openEditCollectionModal('${c.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-teal-300 hover:bg-teal-500/15" title="Edit Entry"><i data-lucide="pencil" class="w-4 h-4"></i></button>
                             <button onclick="deleteCollection('${c.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/15" title="Delete Entry"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
                         </div>
                     </div>
@@ -862,14 +862,14 @@ function renderDirectory() {
         return `
             <div class="glass-card rounded-2xl border border-slate-800/80 p-4 flex items-center justify-between gap-3">
                 <div class="flex items-center gap-3 min-w-0">
-                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br ${m.color || 'from-indigo-500 to-violet-600'} text-white font-display font-bold text-xs flex items-center justify-center shrink-0">${initials}</div>
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br ${m.color || 'from-teal-500 to-cyan-600'} text-white font-display font-bold text-xs flex items-center justify-center shrink-0">${initials}</div>
                     <div class="min-w-0">
                         <div class="text-xs sm:text-sm font-bold text-white truncate">${m.name}</div>
                         <div class="text-[11px] text-slate-400 truncate">${m.nickname ? `@${m.nickname}` : ''} ${m.nic || m.phone ? `• ${m.nic || m.phone}` : ''}</div>
                     </div>
                 </div>
                 <div class="admin-only ${isAdminRole() ? '' : 'hidden'} flex items-center gap-1 shrink-0">
-                    <button onclick="openDirectoryMemberModal('${m.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-indigo-300 hover:bg-indigo-500/15"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+                    <button onclick="openDirectoryMemberModal('${m.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-teal-300 hover:bg-teal-500/15"><i data-lucide="pencil" class="w-4 h-4"></i></button>
                     <button onclick="deleteDirectoryMember('${m.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/15"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
                 </div>
             </div>
@@ -988,9 +988,9 @@ function openSelectRosterModal() {
     const currentIds = new Set((trip.roster || []).map(r => r.memberId));
     const checklist = document.getElementById('roster-checklist');
     checklist.innerHTML = state.directory.map(m => `
-        <label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-900 border border-slate-800 cursor-pointer hover:border-indigo-500/40">
+        <label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-900 border border-slate-800 cursor-pointer hover:border-teal-500/40">
             <span class="text-xs font-medium text-white">${m.name} ${m.nickname ? `<span class="text-slate-400">(${m.nickname})</span>` : ''}</span>
-            <input type="checkbox" value="${m.id}" ${currentIds.has(m.id) ? 'checked' : ''} class="roster-checkbox w-4 h-4 rounded text-indigo-600">
+            <input type="checkbox" value="${m.id}" ${currentIds.has(m.id) ? 'checked' : ''} class="roster-checkbox w-4 h-4 rounded text-teal-600">
         </label>
     `).join('');
     origOpenModal('select-roster-modal');
@@ -1005,7 +1005,7 @@ async function handleQuickAddMemberToRoster(e) {
 
     const newMember = {
         id: 'mem_' + Date.now(), name, nickname: name.split(' ')[0],
-        phone: '', color: 'from-indigo-500 to-violet-600'
+        phone: '', color: 'from-teal-500 to-cyan-600'
     };
     state.directory.push(newMember);
     await saveMemberDoc(newMember, state.directory);
@@ -1306,7 +1306,7 @@ async function handleSaveDirectoryMember(e) {
         nickname: document.getElementById('dir-nickname').value.trim(),
         nic: document.getElementById('dir-nic').value.trim(),
         phone: document.getElementById('dir-phone').value.trim(),
-        color: colorRadio ? colorRadio.value : 'from-indigo-500 to-violet-600'
+        color: colorRadio ? colorRadio.value : 'from-teal-500 to-cyan-600'
     };
 
     if (editId) {
@@ -1449,8 +1449,8 @@ function renderCalendarWidget() {
         const isInRange = fullDate > state.calStart && fullDate < state.calEnd;
 
         let cls = 'py-1.5 rounded-lg text-xs font-medium transition-colors ';
-        if (isEdge) cls += 'bg-indigo-600 text-white font-bold shadow-md shadow-indigo-500/30';
-        else if (isInRange) cls += 'bg-indigo-500/20 text-indigo-200';
+        if (isEdge) cls += 'bg-teal-600 text-white font-bold shadow-md shadow-teal-500/30';
+        else if (isInRange) cls += 'bg-teal-500/20 text-teal-200';
         else cls += 'text-slate-300 hover:bg-slate-800';
 
         cells += `<button type="button" onclick="selectCalendarDay('${fullDate}')" class="${cls}">${day}</button>`;
