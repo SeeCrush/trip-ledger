@@ -636,12 +636,12 @@ function renderKPIs() {
         </div>
         <div class="glass-card rounded-2xl border border-slate-800/80 p-4 space-y-2">
             <div class="flex items-center justify-between">
-                <span class="text-xs font-medium text-slate-400">Funds Collected</span>
+                <span class="text-xs font-medium text-slate-400">Pool Cash Left</span>
                 <span class="w-7 h-7 rounded-lg bg-emerald-500/15 text-emerald-400 flex items-center justify-center"><i data-lucide="wallet" class="w-4 h-4"></i></span>
             </div>
-            <div class="font-display text-lg sm:text-2xl font-extrabold text-emerald-400">${formatCurrency(m.totalCollected)}</div>
+            <div class="font-display text-lg sm:text-2xl font-extrabold ${m.poolCashLeft < 0 ? 'text-rose-400' : 'text-emerald-400'}">${formatCurrency(m.poolCashLeft)}</div>
             <div class="text-[11px] text-slate-400">
-                Pool cash left: <span class="font-bold ${m.poolCashLeft < 0 ? 'text-rose-400' : 'text-emerald-300'}">${formatCurrency(m.poolCashLeft)}</span>
+                Funds collected: <span class="font-bold text-slate-200">${formatCurrency(m.totalCollected)}</span>
                 ${m.transferredOutTotal > 0 ? `<div class="text-amber-400 mt-0.5">Transferred out: ${formatCurrency(m.transferredOutTotal)}</div>` : ''}
             </div>
         </div>
