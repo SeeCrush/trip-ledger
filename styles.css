@@ -1,0 +1,84 @@
+/* ========================================== /
+/ CUSTOM STYLES & KEYFRAME ANIMATIONS        /
+/ ========================================== */
+
+body {
+background-color: #090d16;
+color: #f8fafc;
+background-image:
+radial-gradient(at 0% 0%, rgba(79, 70, 229, 0.16) 0px, transparent 50%),
+radial-gradient(at 100% 0%, rgba(16, 185, 129, 0.10) 0px, transparent 50%),
+radial-gradient(at 50% 100%, rgba(139, 92, 246, 0.12) 0px, transparent 50%);
+background-attachment: fixed;
+}
+
+.glass-card {
+background: rgba(15, 23, 42, 0.72);
+backdrop-filter: blur(16px);
+-webkit-backdrop-filter: blur(16px);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+display: none;
+}
+
+.no-scrollbar {
+-ms-overflow-style: none;
+scrollbar-width: none;
+}
+
+@keyframes fadeUp {
+from {
+opacity: 0;
+transform: translateY(10px);
+}
+to {
+opacity: 1;
+transform: translateY(0);
+}
+}
+
+.animate-fade-up {
+animation: fadeUp 0.35s ease-out forwards;
+}
+
+@keyframes dropdownPop {
+from {
+opacity: 0;
+transform: translateY(-6px) scale(0.98);
+}
+to {
+opacity: 1;
+transform: translateY(0) scale(1);
+}
+}
+
+.animate-dropdown-pop {
+animation: dropdownPop 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes depositPulseGlow {
+0%, 100% {
+box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.45), 0 10px 25px -5px rgba(16, 185, 129, 0.35);
+}
+50% {
+box-shadow: 0 0 0 7px rgba(16, 185, 129, 0), 0 14px 30px -4px rgba(16, 185, 129, 0.55);
+}
+}
+
+@keyframes shimmerSweep {
+0% {
+transform: translateX(-140%) skewX(-20deg);
+}
+55%, 100% {
+transform: translateX(260%) skewX(-20deg);
+}
+}
+
+.deposit-cta-btn {
+animation: depositPulseGlow 2.6s infinite ease-in-out;
+}
+
+.deposit-cta-btn .shimmer-bar {
+animation: shimmerSweep 3.4s infinite ease-in-out;
+}
