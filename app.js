@@ -1660,6 +1660,9 @@ function copyDepositInfoText() {
 // EXPOSE GLOBAL WINDOW HANDLERS
 // ==========================================
 Object.assign(window, {
+    openModal, closeModal,
+    openAddExpenseModal, openEditExpenseModal, deleteExpense,
+    toggleRosterSection,
     loginAsUser, handleAdminLogin, logoutSession, toggleRecoveryBox,
     handleRecoverSuperPin, openPinManagerModal, handleCreateAdminPin,
     deleteAdminPin, handleUpdateSuperSecurity, openDepositModal: openDepositInfoModal,
