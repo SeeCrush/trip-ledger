@@ -1145,7 +1145,7 @@ async function deleteCollection(colId) {
     showToast('Entry deleted');
 }
 
-async function markSettlementPaid(idx) {
+function markSettlementPaid(idx) {
     if (!isAdminRole()) return;
     const trip = getActiveTrip();
     if (!trip) return;
@@ -1153,39 +1153,80 @@ async function markSettlementPaid(idx) {
     const s = metrics.settlements[idx];
     if (!s) return;
 
+    document.getElementById('settle-idx').value = idx;
+    document.getElementById('settle-modal-title').textContent = s.type === 'pool_reimburse' ? 'Pay from Pool' : 'Record Settlement Payment';
+    document.getElementById('settle-from-name').textContent = s.fromName;
+    document.getElementById('settle-to-name').textContent = s.toName;
+    document.getElementById('settle-amount').value = Number(s.amount.toFixed(2));
+    document.getElementById('settle-full-hint').textContent = `Full balance due: ${formatCurrency(s.amount)}`;
+
+    if (s.type === 'pool_reimburse') {
+        document.getElementById('settle-note').value = 'Reimbursed out-of-pocket from Pool cash';
+    } else if (s.type === 'pool_collect') {
+        document.getElementById('settle-note').value = 'Balance paid into Pool';
+    } else {
+        document.getElementById('settle-note').value = '';
+    }
+
+    origOpenModal('settle-payment-modal');
+}
+
+async function handleConfirmSettlementPayment(e) {
+    e.preventDefault();
+    if (!isAdminRole()) return;
+    const trip = getActiveTrip();
+    if (!trip) return;
+
+    const idx = parseInt(document.getElementById('settle-idx').value, 10);
+    const metrics = calculateTripMetrics(trip);
+    const s = metrics.settlements[idx];
+    if (!s) return;
+
+    const payAmount = parseFloat(document.getElementById('settle-amount').value) || 0;
+    const customNote = document.getElementById('settle-note').value.trim();
+    if (payAmount <= 0) {
+        showToast('Please enter a valid amount.');
+        return;
+    }
+
     const today = new Date().toISOString().slice(0, 10);
     if (!trip.collections) trip.collections = [];
 
     if (s.type === 'pool_reimburse') {
         trip.collections.push({
             id: 'col_reimb_' + Date.now(), memberId: s.toId,
-            amount: -Number(s.amount.toFixed(2)), deduct: 0,
-            method: 'Pool Reimbursement', date: today, note: 'Reimbursed out-of-pocket from Pool cash'
+            amount: -Number(payAmount.toFixed(2)), deduct: 0,
+            method: 'Pool Reimbursement', date: today,
+            note: customNote || 'Reimbursed out-of-pocket from Pool cash'
         });
     } else if (s.type === 'pool_collect') {
         trip.collections.push({
             id: 'col_settle_' + Date.now(), memberId: s.fromId,
-            amount: Number(s.amount.toFixed(2)), deduct: 0,
-            method: 'Settlement', date: today, note: 'Final balance paid into Pool'
+            amount: Number(payAmount.toFixed(2)), deduct: 0,
+            method: 'Settlement', date: today,
+            note: customNote || 'Final balance paid into Pool'
         });
     } else {
         trip.collections.push(
             {
                 id: 'col_p2p_from_' + Date.now(), memberId: s.fromId,
-                amount: 0, deduct: Number(s.amount.toFixed(2)),
-                method: 'Direct Settlement', date: today, note: `Paid directly to ${s.toName}`
+                amount: 0, deduct: Number(payAmount.toFixed(2)),
+                method: 'Direct Settlement', date: today,
+                note: customNote || `Paid directly to ${s.toName}`
             },
             {
                 id: 'col_p2p_to_' + (Date.now() + 1), memberId: s.toId,
-                amount: 0, deduct: -Number(s.amount.toFixed(2)),
-                method: 'Direct Settlement', date: today, note: `Received directly from ${s.fromName}`
+                amount: 0, deduct: -Number(payAmount.toFixed(2)),
+                method: 'Direct Settlement', date: today,
+                note: customNote || `Received directly from ${s.fromName}`
             }
         );
     }
 
     await saveTripDoc(trip);
+    closeModal('settle-payment-modal');
     renderAll();
-    showToast('Settlement recorded!');
+    showToast(`Recorded ${formatCurrency(payAmount)} payment!`);
 }
 
 function openTransferSurplusModal() {
@@ -1623,11 +1664,11 @@ Object.assign(window, {
     handleRecoverSuperPin, openPinManagerModal, handleCreateAdminPin,
     deleteAdminPin, handleUpdateSuperSecurity, openDepositModal: openDepositInfoModal,
     toggleTripDropdown, selectTrip, switchTab, renderExpenses, renderDirectory,
-    toggleRosterSection, openModal, closeModal, openAddExpenseModal,
-    openEditExpenseModal, handleSaveExpense, deleteExpense, openSelectRosterModal,
+    openSelectRosterModal,
     handleQuickAddMemberToRoster, saveTripRosterSelection, toggleMemberAbsent,
     removeMemberFromRoster, openRecordCollectionModal, openEditCollectionModal,
     handleSaveCollection, deleteCollection, markSettlementPaid,
+    handleConfirmSettlementPayment,
     openTransferSurplusModal, updateTransferSourceInfo, handleTransferSurplus,
     openDirectoryMemberModal, handleSaveDirectoryMember, deleteDirectoryMember,
     confirmResetData, copyAllMembersWhatsApp, copyWhatsAppSummary,
