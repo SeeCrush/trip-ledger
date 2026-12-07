@@ -530,12 +530,34 @@ function renderTripDropdown() {
     const labelEl = document.getElementById('trip-dropdown-selected-label');
     const countEl = document.getElementById('trip-dropdown-count');
     const menuEl = document.getElementById('trip-dropdown-menu');
+    const locTextEl = document.getElementById('trip-location-text');
+    const mapLinkEl = document.getElementById('trip-map-link');
 
     if (countEl) countEl.textContent = `${state.trips.length} Trip${state.trips.length === 1 ? '' : 's'}`;
     if (labelEl) {
         labelEl.innerHTML = trip
             ? `${trip.title} <span class="text-slate-400 font-normal text-xs ml-1">• ${(trip.date || '').replace('_', ' to ')}</span>`
             : 'No Trips Available';
+    }
+
+    if (locTextEl) {
+        if (trip && trip.location && trip.location.trim()) {
+            locTextEl.textContent = trip.location.trim();
+            locTextEl.className = 'font-semibold text-teal-200 truncate';
+        } else {
+            locTextEl.textContent = 'Not set yet';
+            locTextEl.className = 'italic text-slate-500 truncate';
+        }
+    }
+
+    if (mapLinkEl) {
+        if (trip && trip.mapUrl && trip.mapUrl.trim()) {
+            mapLinkEl.href = trip.mapUrl.trim();
+            mapLinkEl.classList.remove('hidden');
+        } else {
+            mapLinkEl.href = '#';
+            mapLinkEl.classList.add('hidden');
+        }
     }
 
     if (menuEl) {
@@ -545,7 +567,7 @@ function renderTripDropdown() {
                 <button type="button" onclick="selectTrip('${t.id}')" class="w-full px-3 py-2.5 rounded-xl flex items-center justify-between text-left transition-all ${isSelected ? 'bg-indigo-600/25 border border-indigo-500/40 text-white' : 'hover:bg-slate-900 text-slate-300'}">
                     <div class="min-w-0">
                         <div class="text-xs sm:text-sm font-semibold truncate">${t.title}</div>
-                        <div class="text-[10px] text-slate-400">${(t.date || '').replace('_', ' to ')} • ${(t.roster || []).length} crew</div>
+                        <div class="text-[10px] text-slate-400">${(t.date || '').replace('_', ' to ')} • ${(t.roster || []).length} crew${t.location ? ` • 📍 ${t.location}` : ''}</div>
                     </div>
                     ${isSelected ? '<i data-lucide="check" class="w-4 h-4 text-indigo-400 shrink-0"></i>' : ''}
                 </button>
@@ -1326,6 +1348,8 @@ function copyWhatsAppSummary() {
     if (!trip) return;
     const m = calculateTripMetrics(trip);
     let text = `*🏕️ ${trip.title} (${(trip.date || '').replace('_', ' to ')})*\n`;
+    if (trip.location) text += `📍 *Location:* ${trip.location}\n`;
+    if (trip.mapUrl) text += `🗺️ *Map:* ${trip.mapUrl}\n`;
     text += `━━━━━━━━━━━━━━━━━━━━\n`;
     text += `💰 *Total Expenses:* ${formatCurrency(m.totalExpenses)}\n`;
     text += `📥 *Funds Collected:* ${formatCurrency(m.totalCollected)}\n`;
@@ -1439,6 +1463,8 @@ function openEditTripModal() {
     const trip = getActiveTrip();
     if (!trip) return;
     document.getElementById('edit-trip-title').value = trip.title || '';
+    document.getElementById('edit-trip-location').value = trip.location || '';
+    document.getElementById('edit-trip-map-url').value = trip.mapUrl || '';
     const parts = (trip.date || '').split('_');
     const s = parts[0] || new Date().toISOString().slice(0, 10);
     const e = parts[1] || s;
@@ -1450,12 +1476,14 @@ async function handleCreateTrip(e) {
     e.preventDefault();
     if (!isAdminRole()) return;
     const title = document.getElementById('trip-title').value.trim();
+    const location = document.getElementById('trip-location').value.trim();
+    const mapUrl = document.getElementById('trip-map-url').value.trim();
     const start = document.getElementById('trip-start-date').value || state.calStart;
     const end = document.getElementById('trip-end-date').value || state.calEnd;
     const dateStr = start === end ? start : `${start}_${end}`;
 
     const newTrip = {
-        id: 'trip_' + Date.now(), title, date: dateStr, order: 0,
+        id: 'trip_' + Date.now(), title, location, mapUrl, date: dateStr, order: 0,
         roster: [], collections: [], expenses: []
     };
 
@@ -1467,6 +1495,8 @@ async function handleCreateTrip(e) {
 
     await saveTripDoc(newTrip);
     document.getElementById('trip-title').value = '';
+    document.getElementById('trip-location').value = '';
+    document.getElementById('trip-map-url').value = '';
     closeModal('new-trip-modal');
     renderAll();
     showToast(`Created "${title}"!`);
@@ -1478,6 +1508,8 @@ async function handleUpdateTrip(e) {
     const trip = getActiveTrip();
     if (!trip) return;
     trip.title = document.getElementById('edit-trip-title').value.trim();
+    trip.location = document.getElementById('edit-trip-location').value.trim();
+    trip.mapUrl = document.getElementById('edit-trip-map-url').value.trim();
     const start = document.getElementById('edit-trip-start-date').value || state.calStart;
     const end = document.getElementById('edit-trip-end-date').value || state.calEnd;
     trip.date = start === end ? start : `${start}_${end}`;
