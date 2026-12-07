@@ -862,6 +862,37 @@
         </div>
     </div>
 
+    <!-- 9. Edit & Confirm Settlement Payment Modal -->
+    <div id="settle-payment-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+        <div class="glass-card w-full max-w-md rounded-3xl border border-slate-800 p-6 space-y-4 animate-fade-up">
+            <div class="flex items-center justify-between">
+                <h3 id="settle-modal-title" class="font-display text-lg font-bold text-white">Record Settlement Payment</h3>
+                <button onclick="closeModal('settle-payment-modal')" class="p-1.5 rounded-lg text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <div class="p-3 rounded-2xl bg-slate-900/90 border border-slate-800 flex items-center justify-between text-xs sm:text-sm">
+                <span id="settle-from-name" class="font-bold text-rose-300">—</span>
+                <i data-lucide="arrow-right" class="w-4 h-4 text-slate-500"></i>
+                <span id="settle-to-name" class="font-bold text-emerald-300">—</span>
+            </div>
+            <form onsubmit="handleConfirmSettlementPayment(event)" class="space-y-3.5">
+                <input type="hidden" id="settle-idx">
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1">Amount to Pay (LKR)</label>
+                    <input type="number" id="settle-amount" step="0.01" min="0.01" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm font-bold text-emerald-300 focus:outline-none focus:border-teal-500">
+                    <p id="settle-full-hint" class="text-[11px] text-slate-400 mt-1"></p>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1">Note (Optional)</label>
+                    <input type="text" id="settle-note" placeholder="e.g., Partial refund from pool" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-teal-500">
+                </div>
+                <div class="flex gap-2 pt-1">
+                    <button type="button" onclick="closeModal('settle-payment-modal')" class="flex-1 py-2.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold">Cancel</button>
+                    <button type="submit" class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-lg shadow-emerald-500/20">Confirm Payment</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- Toast Notification -->
     <div id="toast-notification" class="fixed bottom-5 right-5 z-50 translate-y-24 opacity-0 transition-all duration-300 pointer-events-none">
         <div class="px-4 py-3 rounded-2xl bg-slate-900 border border-emerald-500/40 shadow-2xl flex items-center gap-2.5 text-xs sm:text-sm font-medium text-white">
