@@ -32,7 +32,8 @@ let state = {
         bankName: 'Commercial Bank / BOC',
         accountName: 'KD.T.N. Kodagoda',
         accountNumber: 'Update via Admin Edit',
-        note: 'Put your name as reference & send the receipt to WhatsApp'
+        note: 'Put your name as reference & send the receipt to WhatsApp',
+        waGroupUrl: ''
     },
     calYear: 2026,
     calMonth: 11,
@@ -1642,6 +1643,8 @@ function toggleDepositEditForm() {
         document.getElementById('edit-dep-name').value = info.accountName || '';
         document.getElementById('edit-dep-number').value = info.accountNumber || '';
         document.getElementById('edit-dep-note').value = info.note || '';
+        const waGroupInput = document.getElementById('edit-dep-wa-group');
+        if (waGroupInput) waGroupInput.value = info.waGroupUrl || '';
         displayEl.classList.add('hidden');
         formEl.classList.remove('hidden');
     }
@@ -1654,7 +1657,8 @@ async function handleSaveDepositInfo(e) {
         bankName: document.getElementById('edit-dep-bank').value.trim(),
         accountName: document.getElementById('edit-dep-name').value.trim(),
         accountNumber: document.getElementById('edit-dep-number').value.trim(),
-        note: document.getElementById('edit-dep-note').value.trim()
+        note: document.getElementById('edit-dep-note').value.trim(),
+        waGroupUrl: (document.getElementById('edit-dep-wa-group')?.value || '').trim()
     };
     await saveDepositInfoDoc(state.depositInfo);
     openDepositInfoModal();
@@ -1723,8 +1727,14 @@ function sendPaymentCompletedWhatsApp(e) {
     if (refNote) text += `📝 *Ref / Note:* ${refNote}\n`;
     text += `\n_Slip attached below 👇_`;
 
-    const waUrl = `https://wa.me/?text=${encodeURIComponent(text)}`;
-    window.open(waUrl, '_blank', 'noopener,noreferrer');
+    const groupUrl = (info.waGroupUrl || '').trim();
+    if (groupUrl) {
+        copyTextToClipboard(text, 'Message copied! Paste it in the WhatsApp Group.');
+        window.open(groupUrl, '_blank', 'noopener,noreferrer');
+    } else {
+        const waUrl = `https://wa.me/?text=${encodeURIComponent(text)}`;
+        window.open(waUrl, '_blank', 'noopener,noreferrer');
+    }
 }
 
 // ==========================================
