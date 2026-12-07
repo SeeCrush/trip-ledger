@@ -1667,6 +1667,17 @@ function copyAccountNumberOnly() {
     copyTextToClipboard(num, 'Account number copied!');
 }
 
+function getFormattedDepositMessage() {
+    const info = state.depositInfo || {};
+    const trip = getActiveTrip();
+    let text = `*🏦 ${trip ? trip.title : 'Trip'} — Deposit Details*\n`;
+    text += `• *Bank:* ${info.bankName || ''}\n`;
+    text += `• *Account Name:* ${info.accountName || ''}\n`;
+    text += `• *Account Number:* ${info.accountNumber || ''}\n`;
+    if (info.note) text += `• *Note:* ${info.note}\n`;
+    return text.trim();
+}
+
 function copyDepositInfoText() {
     const info = state.depositInfo || {};
     const trip = getActiveTrip();
@@ -1676,6 +1687,44 @@ function copyDepositInfoText() {
     text += `• *Account Number:* ${info.accountNumber || ''}\n`;
     if (info.note) text += `• *Note:* ${info.note}\n`;
     copyTextToClipboard(text.trim(), 'Deposit details copied!');
+}
+
+function togglePaymentDoneForm() {
+    const formEl = document.getElementById('wa-payment-done-form');
+    if (!formEl) return;
+    formEl.classList.toggle('hidden');
+    if (!formEl.classList.contains('hidden')) {
+        const trip = getActiveTrip();
+        const sel = document.getElementById('wa-payer-name');
+        if (sel && trip) {
+            sel.innerHTML = `<option value="">-- Select Your Name --</option>` +
+                (trip.roster || []).map(r => `<option value="${getMemberInfo(r.memberId).name}">${getMemberInfo(r.memberId).name}</option>`).join('');
+        }
+        const m = calculateTripMetrics(trip);
+        const amtInput = document.getElementById('wa-paid-amount');
+        if (amtInput && !amtInput.value && m.perHeadShare > 0) {
+            amtInput.value = Math.ceil(m.perHeadShare);
+        }
+    }
+}
+
+function sendPaymentCompletedWhatsApp(e) {
+    if (e) e.preventDefault();
+    const trip = getActiveTrip();
+    const info = state.depositInfo || {};
+    const payerName = (document.getElementById('wa-payer-name')?.value || '').trim() || 'Crew Member';
+    const paidAmt = parseFloat(document.getElementById('wa-paid-amount')?.value) || 0;
+    const refNote = (document.getElementById('wa-payment-ref')?.value || '').trim();
+
+    let text = `*✅ Payment Completed — ${trip ? trip.title : 'Trip'}*\n`;
+    text += `👤 *Member:* ${payerName}\n`;
+    if (paidAmt > 0) text += `💰 *Amount Paid:* ${formatCurrency(paidAmt)}\n`;
+    text += `🏦 *Deposited To:* ${info.bankName || ''} (${info.accountName || ''})\n`;
+    if (refNote) text += `📝 *Ref / Note:* ${refNote}\n`;
+    text += `\n_Slip attached below 👇_`;
+
+    const waUrl = `https://wa.me/?text=${encodeURIComponent(text)}`;
+    window.open(waUrl, '_blank', 'noopener,noreferrer');
 }
 
 // ==========================================
@@ -1700,7 +1749,9 @@ Object.assign(window, {
     shiftCalendarMonth, selectCalendarDay, openEditTripModal,
     handleCreateTrip, handleUpdateTrip, confirmDeleteTrip,
     openDepositInfoModal, toggleDepositEditForm, handleSaveDepositInfo,
-    copyAccountNumberOnly, copyDepositInfoText
+    copyAccountNumberOnly, copyDepositInfoText,
+    shareDepositInfoWhatsApp: togglePaymentDoneForm,
+    togglePaymentDoneForm, sendPaymentCompletedWhatsApp
 });
 
 // Initialize app
