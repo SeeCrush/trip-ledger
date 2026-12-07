@@ -1055,12 +1055,13 @@ async function toggleMemberAbsent(memberId) {
     const item = (trip.roster || []).find(r => r.memberId === memberId);
     if (item) item.absent = !item.absent;
     await saveTripDoc(trip);
-    closeModal('select-roster-modal');
     renderAll();
-    showToast('Trip crew updated!');
+    showToast('Member status updated!');
 }
 
-async function toggleMemberAbsent(memberId) {
+async function removeMemberFromRoster(memberId) {
+    if (!isAdminRole()) return;
+    const trip = getActiveTrip();
     if (!trip) return;
     trip.roster = (trip.roster || []).filter(r => r.memberId !== memberId);
     await saveTripDoc(trip);
