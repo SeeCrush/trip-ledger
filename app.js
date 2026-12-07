@@ -1683,7 +1683,7 @@ function copyDepositInfoText() {
 // ==========================================
 Object.assign(window, {
     openModal, closeModal,
-    openAddExpenseModal, openEditExpenseModal, deleteExpense,
+    openAddExpenseModal, openEditExpenseModal, handleSaveExpense, deleteExpense,
     toggleRosterSection,
     loginAsUser, handleAdminLogin, logoutSession, toggleRecoveryBox,
     handleRecoverSuperPin, openPinManagerModal, handleCreateAdminPin,
