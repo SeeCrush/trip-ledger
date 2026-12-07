@@ -920,6 +920,128 @@ document.addEventListener('keydown', (e) => {
         closeModal();
     }
 });
+
+function openAddExpenseModal() {
+    if (!isAdminRole()) return;
+    const trip = getActiveTrip();
+    if (!trip) return;
+    document.getElementById('expense-modal-title').textContent = 'Add Trip Expense';
+    document.getElementById('expense-submit-btn').textContent = 'Save Expense';
+    document.getElementById('edit-expense-id').value = '';
+    document.getElementById('exp-title').value = '';
+    document.getElementById('exp-amount').value = '';
+    document.getElementById('exp-category').value = 'Drinks & Liquor';
+    document.getElementById('exp-note').value = '';
+
+    const paidBySel = document.getElementById('exp-paid-by');
+    paidBySel.innerHTML = `<option value="pool">Collected Pool (එකතු කළ මුදලින්)</option>` +
+        (trip.roster || []).map(r => `<option value="${r.memberId}">${getMemberInfo(r.memberId).name} (Out-of-Pocket)</option>`).join('');
+    paidBySel.value = 'pool';
+    origOpenModal('add-expense-modal');
+}
+
+function openEditExpenseModal(expId) {
+    if (!isAdminRole()) return;
+    const trip = getActiveTrip();
+    if (!trip) return;
+    const exp = (trip.expenses || []).find(x => x.id === expId);
+    if (!exp) return;
+
+    document.getElementById('expense-modal-title').textContent = 'Edit Trip Expense';
+    document.getElementById('expense-submit-btn').textContent = 'Update Expense';
+    document.getElementById('edit-expense-id').value = exp.id;
+    document.getElementById('exp-title').value = exp.title || '';
+    document.getElementById('exp-amount').value = exp.amount || '';
+    document.getElementById('exp-category').value = exp.category || 'Other';
+    document.getElementById('exp-note').value = exp.note || '';
+
+    const paidBySel = document.getElementById('exp-paid-by');
+    paidBySel.innerHTML = `<option value="pool">Collected Pool (එකතු කළ මුදලින්)</option>` +
+        (trip.roster || []).map(r => `<option value="${r.memberId}">${getMemberInfo(r.memberId).name} (Out-of-Pocket)</option>`).join('');
+    paidBySel.value = exp.paidBy || 'pool';
+    origOpenModal('add-expense-modal');
+}
+
+async function handleSaveExpense(e) {
+    e.preventDefault();
+    if (!isAdminRole()) return;
+    const trip = getActiveTrip();
+    if (!trip) return;
+
+    const editId = document.getElementById('edit-expense-id').value;
+    const payload = {
+        id: editId || 'exp_' + Date.now(),
+        title: document.getElementById('exp-title').value.trim(),
+        amount: parseFloat(document.getElementById('exp-amount').value) || 0,
+        category: document.getElementById('exp-category').value,
+        paidBy: document.getElementById('exp-paid-by').value || 'pool',
+        note: document.getElementById('exp-note').value.trim()
+    };
+
+    if (!trip.expenses) trip.expenses = [];
+    if (editId) {
+        const idx = trip.expenses.findIndex(x => x.id === editId);
+        if (idx !== -1) trip.expenses[idx] = payload;
+    } else {
+        trip.expenses.push(payload);
+    }
+
+    await saveTripDoc(trip);
+    closeModal('add-expense-modal');
+    renderAll();
+    showToast(editId ? 'Expense updated!' : 'Expense added!');
+}
+
+async function deleteExpense(expId) {
+    if (!isAdminRole()) return;
+    const trip = getActiveTrip();
+    if (!trip) return;
+    trip.expenses = (trip.expenses || []).filter(x => x.id !== expId);
+    await saveTripDoc(trip);
+    renderAll();
+    showToast('Expense deleted');
+}
+
+function openSelectRosterModal() {
+    if (!isAdminRole()) return;
+    const trip = getActiveTrip();
+    if (!trip) return;
+    const existingIds = new Set((trip.roster || []).map(r => r.memberId));
+    const listEl = document.getElementById('roster-checklist');
+    listEl.innerHTML = state.directory.map(m => `
+        <label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-900 border border-slate-800 cursor-pointer hover:border-teal-500/40">
+            <span class="text-xs sm:text-sm font-medium text-white">${m.name}</span>
+            <input type="checkbox" value="${m.id}" ${existingIds.has(m.id) ? 'checked' : ''} class="roster-checkbox w-4 h-4 accent-teal-500">
+        </label>
+    `).join('');
+    origOpenModal('select-roster-modal');
+}
+
+async function handleQuickAddMemberToRoster(e) {
+    e.preventDefault();
+    if (!isAdminRole()) return;
+    const input = document.getElementById('quick-member-name');
+    const name = input.value.trim();
+    if (!name) return;
+
+    const newMember = {
+        id: 'mem_' + Date.now(), name, nickname: name.split(' ')[0], phone: '', color: 'from-teal-500 to-cyan-600'
+    };
+    state.directory.push(newMember);
+    await saveMemberDoc(newMember, state.directory);
+    input.value = '';
+    openSelectRosterModal();
+    showToast(`${name} added to directory!`);
+}
+
+async function saveTripRosterSelection() {
+    if (!isAdminRole()) return;
+    const trip = getActiveTrip();
+    if (!trip) return;
+    const checkedIds = Array.from(document.querySelectorAll('.roster-checkbox:checked')).map(cb => cb.value);
+    const oldMap = new Map((trip.roster || []).map(r => [r.memberId, r]));
+    trip.roster = checkedIds.map(id => oldMap.get(id) || { memberId: id, absent: false });
+
     await saveTripDoc(trip);
     closeModal('select-roster-modal');
     renderAll();
@@ -933,12 +1055,12 @@ async function toggleMemberAbsent(memberId) {
     const item = (trip.roster || []).find(r => r.memberId === memberId);
     if (item) item.absent = !item.absent;
     await saveTripDoc(trip);
+    closeModal('select-roster-modal');
     renderAll();
+    showToast('Trip crew updated!');
 }
 
-async function removeMemberFromRoster(memberId) {
-    if (!isAdminRole()) return;
-    const trip = getActiveTrip();
+async function toggleMemberAbsent(memberId) {
     if (!trip) return;
     trip.roster = (trip.roster || []).filter(r => r.memberId !== memberId);
     await saveTripDoc(trip);
