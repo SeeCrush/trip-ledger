@@ -825,16 +825,50 @@
                     </div>
                 </div>
 
-                <div class="flex gap-2">
-                    <button type="button" onclick="copyDepositInfoText()" class="flex-1 py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/25 transition-all">
-                        <i data-lucide="copy-check" class="w-4 h-4"></i>
-                        <span>Copy All Details</span>
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" onclick="togglePaymentDoneForm()" class="flex-1 min-w-[165px] py-3 rounded-xl bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-500 hover:to-emerald-500 text-white font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg shadow-green-500/25 transition-all">
+                        <i data-lucide="send" class="w-4 h-4"></i>
+                        <span>Send Payment Msg (WA)</span>
                     </button>
-                    <button type="button" onclick="toggleDepositEditForm()" class="admin-only hidden px-4 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-teal-300 border border-slate-700 text-xs font-semibold flex items-center gap-1.5 transition-all">
+                    <button type="button" onclick="copyDepositInfoText()" class="px-4 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30 font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-all">
+                        <i data-lucide="copy-check" class="w-4 h-4"></i>
+                        <span>Copy</span>
+                    </button>
+                    <button type="button" onclick="toggleDepositEditForm()" class="admin-only hidden px-3.5 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-teal-300 border border-slate-700 text-xs font-semibold flex items-center gap-1.5 transition-all">
                         <i data-lucide="pencil" class="w-4 h-4"></i>
                         <span>Edit</span>
                     </button>
                 </div>
+
+                <!-- Quick WhatsApp Payment Confirmation Form -->
+                <form id="wa-payment-done-form" onsubmit="sendPaymentCompletedWhatsApp(event)" class="hidden p-4 rounded-2xl bg-emerald-950/30 border border-emerald-500/30 space-y-3 animate-fade-up">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-emerald-300 flex items-center gap-1.5">
+                            <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                            Send Payment Confirmation to WhatsApp
+                        </span>
+                        <button type="button" onclick="togglePaymentDoneForm()" class="text-slate-400 hover:text-white text-xs">✕</button>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block text-[11px] font-medium text-slate-400 mb-1">Your Name</label>
+                            <select id="wa-payer-name" required class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-emerald-500"></select>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-medium text-slate-400 mb-1">Paid Amount (LKR)</label>
+                            <input type="number" id="wa-paid-amount" step="0.01" required placeholder="5000" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-emerald-500">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-400 mb-1">Reference / Note (Optional)</label>
+                        <input type="text" id="wa-payment-ref" placeholder="e.g., Full share / Advance transfer" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-emerald-500">
+                    </div>
+                    <button type="submit" class="w-full py-2.5 rounded-xl bg-green-600 hover:bg-green-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-lg shadow-green-600/25 transition-all">
+                        <i data-lucide="message-circle" class="w-4 h-4"></i>
+                        <span>Open WhatsApp & Send to Group</span>
+                    </button>
+                </form>
+            </div>
             </div>
 
             <form id="deposit-info-form" onsubmit="handleSaveDepositInfo(event)" class="hidden space-y-3 pt-2 border-t border-slate-800">
