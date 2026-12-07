@@ -221,16 +221,16 @@
 
             <!-- Clean Trip Dropdown Selector -->
             <div class="max-w-6xl mx-auto px-4 sm:px-6 pb-3.5">
-                <div class="flex flex-wrap items-center justify-between gap-2.5">
-                    <div id="custom-trip-dropdown-wrap" class="relative flex-1 sm:max-w-md">
-                        <button type="button" id="trip-dropdown-btn" onclick="toggleTripDropdown(event)" class="w-full pl-3.5 pr-3.5 py-2.5 rounded-2xl bg-gradient-to-r from-slate-900/95 via-slate-900/90 to-teal-950/50 hover:border-teal-400/70 border border-teal-500/35 text-xs sm:text-sm font-semibold text-white shadow-lg shadow-teal-950/40 flex items-center justify-between gap-2.5 transition-all duration-200 group">
-                            <div class="flex items-center gap-2.5 min-w-0">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 w-full min-w-0">
+                    <div id="custom-trip-dropdown-wrap" class="relative w-full min-w-0 sm:flex-1 sm:max-w-md">
+                        <button type="button" id="trip-dropdown-btn" onclick="toggleTripDropdown(event)" class="w-full max-w-full overflow-hidden pl-3 pr-3 py-2.5 rounded-2xl bg-gradient-to-r from-slate-900/95 via-slate-900/90 to-teal-950/50 hover:border-teal-400/70 border border-teal-500/35 text-xs sm:text-sm font-semibold text-white shadow-lg shadow-teal-950/40 flex items-center justify-between gap-2 transition-all duration-200 group">
+                            <div class="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
                                 <span class="w-7 h-7 rounded-xl bg-teal-500/20 border border-teal-400/30 text-teal-300 flex items-center justify-center shrink-0 group-hover:rotate-12 transition-transform">
                                     <i data-lucide="compass" class="w-4 h-4"></i>
                                 </span>
-                                <span id="trip-dropdown-selected-label" class="truncate text-white font-semibold">Syncing trips...</span>
+                                <span id="trip-dropdown-selected-label" class="truncate block text-left text-white font-semibold min-w-0">Syncing trips...</span>
                             </div>
-                            <div class="flex items-center gap-2 shrink-0">
+                            <div class="flex items-center gap-1.5 shrink-0">
                                 <span id="trip-dropdown-count" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-500/15 text-teal-300 border border-teal-500/25">...</span>
                                 <i id="trip-dropdown-chevron" data-lucide="chevron-down" class="w-4 h-4 text-slate-400 group-hover:text-teal-300 transition-transform duration-200"></i>
                             </div>
