@@ -53,6 +53,20 @@ function getActiveTrip() {
     return state.trips.find(t => t.id === state.activeTripId) || state.trips[0] || null;
 }
 
+function getTripStartDate(trip) {
+    if (!trip || !trip.date) return '0000-00-00';
+    return trip.date.split('_')[0] || '0000-00-00';
+}
+
+function sortTripsLatestFirst(tripsList) {
+    return tripsList.sort((a, b) => {
+        const dateA = getTripStartDate(a);
+        const dateB = getTripStartDate(b);
+        if (dateB !== dateA) return dateB.localeCompare(dateA);
+        return (a.order || 99) - (b.order || 99);
+    });
+}
+
 function getMemberInfo(memberId) {
     if (memberId === 'pool_transfer' || memberId === 'pool') {
         return { id: memberId, name: 'Trip Pool (Carry Forward)', nickname: 'Pool', color: 'from-amber-500 to-orange-600' };
@@ -315,7 +329,7 @@ async function initFirebaseSync() {
         onSnapshot(tripsColRef, (snapshot) => {
             const loadedTrips = [];
             snapshot.forEach(d => loadedTrips.push({ id: d.id, ...d.data() }));
-            loadedTrips.sort((a, b) => (a.order || 99) - (b.order || 99));
+            sortTripsLatestFirst(loadedTrips);
 
             if (loadedTrips.length === 0 && !tripsLoaded) {
                 tripsLoaded = true;
@@ -344,7 +358,7 @@ async function initFirebaseSync() {
         updateSyncBadge('error');
         if (state.directory.length === 0) state.directory = [...INITIAL_DIRECTORY];
         if (state.trips.length === 0) {
-            state.trips = [...INITIAL_TRIPS];
+            state.trips = sortTripsLatestFirst([...INITIAL_TRIPS]);
             state.activeTripId = state.trips[0].id;
         }
         renderAll();
@@ -1447,6 +1461,7 @@ async function handleCreateTrip(e) {
 
     state.trips.forEach((t, idx) => { t.order = idx + 1; });
     state.trips.unshift(newTrip);
+    sortTripsLatestFirst(state.trips);
     state.activeTripId = newTrip.id;
     localStorage.setItem('campus_ledger_active_trip', newTrip.id);
 
@@ -1466,6 +1481,7 @@ async function handleUpdateTrip(e) {
     const start = document.getElementById('edit-trip-start-date').value || state.calStart;
     const end = document.getElementById('edit-trip-end-date').value || state.calEnd;
     trip.date = start === end ? start : `${start}_${end}`;
+    sortTripsLatestFirst(state.trips);
 
     await saveTripDoc(trip);
     closeModal('edit-trip-modal');
