@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Campus සෙට් එක Trip & Party Ledger </title>
+    <title>Campus සෙට් එක Trip & Party Ledger — Real-Time Cloud Split</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Google Fonts: Inter & Plus Jakarta Sans -->
@@ -33,11 +33,24 @@
     <!-- ========================================== -->
     <!-- ROLE-BASED LOGIN OVERLAY                   -->
     <!-- ========================================== -->
-    <div id="login-screen" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/95 backdrop-blur-xl p-4 overflow-y-auto">
-        <div class="glass-card w-full max-w-md rounded-3xl border border-slate-800 p-6 sm:p-8 space-y-6 shadow-2xl animate-fade-up my-auto">
-            <div class="text-center space-y-2">
-                <!-- Custom Hiking Crew SVG Logo -->
-                <div class="w-16 h-16 mx-auto rounded-2xl overflow-hidden shadow-lg shadow-teal-500/30 border border-teal-400/30 mb-3 bg-gradient-to-b from-sky-200 via-amber-100 to-slate-900">
+    <div id="login-screen" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/95 backdrop-blur-xl p-4 overflow-y-auto overflow-x-hidden">
+        <!-- Animated Ambient Aurora Orbs & Twinkling Stars -->
+        <div class="pointer-events-none fixed inset-0 overflow-hidden">
+            <div class="login-orb login-orb-1"></div>
+            <div class="login-orb login-orb-2"></div>
+            <div class="login-orb login-orb-3"></div>
+            <span class="login-star" style="top: 14%; left: 18%; animation-delay: 0s;"></span>
+            <span class="login-star" style="top: 22%; right: 20%; animation-delay: 0.9s;"></span>
+            <span class="login-star" style="top: 68%; left: 14%; animation-delay: 1.7s;"></span>
+            <span class="login-star" style="bottom: 18%; right: 16%; animation-delay: 2.3s;"></span>
+            <span class="login-star" style="top: 40%; left: 8%; animation-delay: 1.2s;"></span>
+            <span class="login-star" style="top: 12%; left: 54%; animation-delay: 2.8s;"></span>
+        </div>
+
+        <div class="glass-card login-card-glow relative w-full max-w-md rounded-3xl border border-teal-500/25 p-6 sm:p-8 space-y-6 shadow-2xl animate-fade-up my-auto">
+            <div class="text-center space-y-2 login-stagger-1">
+                <!-- Custom Hiking Crew SVG Logo with Floating & Sun-Pulse Animation -->
+                <div class="login-logo-float relative w-16 h-16 mx-auto rounded-2xl overflow-hidden shadow-lg shadow-teal-500/40 border border-teal-300/40 mb-3 bg-gradient-to-b from-sky-200 via-amber-100 to-slate-900">
                     <svg viewBox="0 0 100 100" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
                         <defs>
                             <linearGradient id="skyGrad1" x1="0" y1="0" x2="0" y2="1">
@@ -47,13 +60,13 @@
                             </linearGradient>
                         </defs>
                         <rect width="100" height="100" fill="url(#skyGrad1)"/>
-                        <circle cx="52" cy="48" r="22" fill="#ffffff" opacity="0.92"/>
+                        <circle class="login-sun-pulse" cx="52" cy="48" r="22" fill="#ffffff" opacity="0.92"/>
                         <polygon points="0,68 25,42 52,65 78,40 100,66 100,100 0,100" fill="#94a3b8" opacity="0.45"/>
                         <polygon points="0,74 35,50 65,72 100,52 100,100 0,100" fill="#64748b" opacity="0.55"/>
                         <polygon points="8,85 14,55 20,85" fill="#1e293b"/>
                         <polygon points="82,82 89,50 96,82" fill="#1e293b"/>
                         <path d="M0,84 Q45,78 100,60 L100,100 L0,100 Z" fill="#1e293b"/>
-                        <g fill="#0f172a">
+                        <g class="login-hiker-bob" fill="#0f172a">
                             <circle cx="32" cy="59" r="3.5"/>
                             <rect x="26" y="63" width="5" height="9" rx="2"/>
                             <path d="M31,63 L35,63 L36,75 L30,75 Z"/>
@@ -62,7 +75,7 @@
                             <line x1="39" y1="67" x2="39" y2="84" stroke="#0f172a" stroke-width="1.3"/>
                             <line x1="34" y1="65" x2="39" y2="69" stroke="#0f172a" stroke-width="2" stroke-linecap="round"/>
                         </g>
-                        <g fill="#0f172a">
+                        <g class="login-hiker-bob-delay" fill="#0f172a">
                             <circle cx="58" cy="51" r="4"/>
                             <path d="M55,49 L64,49" stroke="#0f172a" stroke-width="1.8" stroke-linecap="round"/>
                             <rect x="50" y="55" width="6" height="11" rx="2.5"/>
@@ -74,14 +87,14 @@
                         </g>
                     </svg>
                 </div>
-                <h1 class="font-display text-xl sm:text-2xl font-extrabold text-white tracking-tight">Campus සෙට් එක Trip & Party Ledger</h1>
+                <h1 class="font-display text-xl sm:text-2xl font-extrabold tracking-tight bg-gradient-to-r from-white via-teal-100 to-cyan-300 bg-clip-text text-transparent">Campus සෙට් එක Trip & Party Ledger</h1>
                 <p class="text-xs text-slate-400">Select your access role to continue</p>
             </div>
 
             <!-- 1. Crew Member (Viewer Access) -->
-            <button onclick="loginAsUser()" class="w-full p-4 rounded-2xl bg-slate-900/90 hover:bg-slate-800/90 border border-slate-700/80 hover:border-emerald-500/40 flex items-center justify-between transition-all group">
+            <button onclick="loginAsUser()" class="login-stagger-2 w-full p-4 rounded-2xl bg-slate-900/90 hover:bg-slate-800/90 border border-slate-700/80 hover:border-emerald-400/50 flex items-center justify-between transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-emerald-500/15 group">
                 <div class="flex items-center gap-3.5 text-left">
-                    <div class="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center shrink-0">
+                    <div class="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform duration-300">
                         <i data-lucide="users" class="w-5 h-5"></i>
                     </div>
                     <div>
@@ -89,31 +102,32 @@
                         <p class="text-[11px] text-slate-400">View expenses, shares & summaries (No PIN)</p>
                     </div>
                 </div>
-                <i data-lucide="arrow-right" class="w-4 h-4 text-slate-500 group-hover:text-emerald-400 transition-colors"></i>
+                <i data-lucide="arrow-right" class="w-4 h-4 text-slate-500 group-hover:text-emerald-400 group-hover:translate-x-1 transition-all duration-300"></i>
             </button>
 
-            <div class="relative flex items-center py-1">
+            <div class="relative flex items-center py-1 login-stagger-3">
                 <div class="flex-grow border-t border-slate-800"></div>
                 <span class="shrink-0 px-3 text-[11px] uppercase tracking-wider text-slate-500 font-semibold">Organizer / Admin Access</span>
                 <div class="flex-grow border-t border-slate-800"></div>
             </div>
 
             <!-- 2. Admin / Super Admin PIN Login -->
-            <form onsubmit="handleAdminLogin(event)" class="space-y-3">
+            <form onsubmit="handleAdminLogin(event)" class="space-y-3 login-stagger-3">
                 <div>
                     <label class="block text-xs font-medium text-slate-400 mb-1.5">Enter Admin or Super Admin PIN</label>
-                    <div class="relative">
-                        <i data-lucide="key-round" class="w-4 h-4 text-teal-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
-                        <input type="password" id="login-pin-input" inputmode="numeric" required placeholder="••••" class="w-full pl-10 pr-4 py-3 rounded-xl bg-slate-900 border border-slate-700 text-center tracking-[0.4em] font-display font-bold text-lg text-white focus:outline-none focus:border-teal-500">
+                    <div class="relative group">
+                        <i data-lucide="key-round" class="w-4 h-4 text-teal-400 absolute left-3.5 top-1/2 -translate-y-1/2 group-focus-within:scale-110 group-focus-within:rotate-12 transition-transform"></i>
+                        <input type="password" id="login-pin-input" inputmode="numeric" required placeholder="••••" class="w-full pl-10 pr-4 py-3 rounded-xl bg-slate-900 border border-slate-700 text-center tracking-[0.4em] font-display font-bold text-lg text-white focus:outline-none focus:border-teal-400 focus:ring-2 focus:ring-teal-500/25 transition-all">
                     </div>
                 </div>
-                <button type="submit" class="w-full py-3 rounded-xl bg-gradient-to-r from-teal-500 to-cyan-600 hover:from-teal-400 hover:to-cyan-500 text-slate-950 font-bold text-sm shadow-lg shadow-teal-500/25 transition-all">
-                    Unlock Organizer Controls
+                <button type="submit" class="deposit-cta-btn relative overflow-hidden w-full py-3 rounded-xl bg-gradient-to-r from-teal-500 via-cyan-500 to-teal-500 hover:from-teal-400 hover:to-cyan-400 text-slate-950 font-bold text-sm shadow-lg shadow-teal-500/30 transition-all duration-300 hover:scale-[1.02] active:scale-[0.98]">
+                    <span class="shimmer-bar pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/40 to-transparent"></span>
+                    <span class="relative z-10">Unlock Organizer Controls</span>
                 </button>
             </form>
 
             <!-- 3. Super Admin Recovery Toggle -->
-            <div class="text-center pt-1">
+            <div class="text-center pt-1 login-stagger-4">
                 <button type="button" onclick="toggleRecoveryBox()" class="text-xs text-slate-400 hover:text-teal-300 underline underline-offset-4 transition-colors">
                     Forgot Super Admin PIN?
                 </button>
@@ -315,9 +329,8 @@
                         </div>
                         <select id="expense-filter-cat" onchange="renderExpenses()" class="px-3 py-2.5 rounded-xl bg-slate-900/90 border border-slate-800 text-xs sm:text-sm text-slate-300 focus:outline-none focus:border-teal-500">
                             <option value="ALL">All Categories</option>
-                            <option value="Drinks">Drinks</option>
-                            <option value="Liquor">Liquor</option>
-                            <option value="Food & Groceries">Food & Groceries</option>
+                            <option value="Drinks & Liquor">Drinks & Liquor</option>
+                            <option value="Food & Dining">Food & Dining</option>
                             <option value="Accommodation">Accommodation</option>
                             <option value="Transport">Transport</option>
                             <option value="Other">Other</option>
@@ -511,7 +524,7 @@
                         <label class="block text-xs font-medium text-slate-400 mb-1">Category</label>
                         <select id="exp-category" class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-teal-500">
                             <option value="Drinks & Liquor">Drinks & Liquor</option>
-                            <option value="Food & Groceries">Food & Groceries</option>
+                            <option value="Food & Dining">Food & Dining</option>
                             <option value="Accommodation">Accommodation</option>
                             <option value="Transport">Transport</option>
                             <option value="Other">Other</option>
