@@ -162,3 +162,131 @@ animation: depositPulseGlow 2.6s infinite ease-in-out;
 animation: shimmerSweep 3.4s infinite ease-in-out;
 }
 /* ... existing code ... */
+
+
+/* ========================================== /
+/ LOGIN SCREEN AURORA, STARS & LOGO MOTION   /
+/ ========================================== */
+
+.login-orb {
+position: absolute;
+border-radius: 9999px;
+filter: blur(85px);
+opacity: 0.45;
+animation: loginOrbDrift 12s ease-in-out infinite alternate;
+}
+
+.login-orb-1 {
+width: 320px;
+height: 320px;
+top: 8%;
+left: 15%;
+background: radial-gradient(circle, rgba(20, 184, 166, 0.55), transparent 70%);
+}
+
+.login-orb-2 {
+width: 360px;
+height: 360px;
+bottom: 6%;
+right: 12%;
+background: radial-gradient(circle, rgba(56, 189, 248, 0.45), transparent 70%);
+animation-delay: -4s;
+}
+
+.login-orb-3 {
+width: 240px;
+height: 240px;
+top: 45%;
+left: 55%;
+background: radial-gradient(circle, rgba(16, 185, 129, 0.35), transparent 70%);
+animation-delay: -8s;
+}
+
+@keyframes loginOrbDrift {
+0% {
+transform: translate(0, 0) scale(1);
+}
+50% {
+transform: translate(28px, -24px) scale(1.12);
+}
+100% {
+transform: translate(-22px, 20px) scale(0.95);
+}
+}
+
+.login-star {
+position: absolute;
+width: 3px;
+height: 3px;
+border-radius: 9999px;
+background: #99f6e4;
+box-shadow: 0 0 8px #2dd4bf;
+animation: starTwinkle 3.2s ease-in-out infinite;
+}
+
+@keyframes starTwinkle {
+0%, 100% {
+opacity: 0.15;
+transform: scale(0.8);
+}
+50% {
+opacity: 0.95;
+transform: scale(1.4);
+}
+}
+
+.login-card-glow {
+box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.85),
+0 0 40px -10px rgba(20, 184, 166, 0.22);
+}
+
+.login-logo-float {
+animation: logoFloat 3.6s ease-in-out infinite;
+}
+
+@keyframes logoFloat {
+0%, 100% {
+transform: translateY(0px);
+}
+50% {
+transform: translateY(-6px);
+}
+}
+
+.login-sun-pulse {
+transform-origin: 52px 48px;
+animation: sunPulse 4s ease-in-out infinite;
+}
+
+@keyframes sunPulse {
+0%, 100% {
+transform: scale(1);
+opacity: 0.9;
+}
+50% {
+transform: scale(1.08);
+opacity: 1;
+}
+}
+
+.login-hiker-bob {
+animation: hikerWalk 1.8s ease-in-out infinite;
+}
+
+.login-hiker-bob-delay {
+animation: hikerWalk 1.8s ease-in-out infinite 0.45s;
+}
+
+@keyframes hikerWalk {
+0%, 100% {
+transform: translateY(0px);
+}
+50% {
+transform: translateY(-1.4px);
+}
+}
+
+.login-stagger-1 { animation: cardSlideIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.05s backwards; }
+.login-stagger-2 { animation: cardSlideIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.14s backwards; }
+.login-stagger-3 { animation: cardSlideIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.22s backwards; }
+.login-stagger-4 { animation: cardSlideIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.30s backwards; }
